@@ -37,12 +37,12 @@
     return group.length > 1 && group.every(s => s.index === space.index || s.owner === playerId && !s.mortgaged);
   }
 
-  Game.computerTradeOffer = function () {
+  Game.computerTradeOffer = function (humanTargets = false) {
     const player = this.currentPlayer();
     if (!player?.computer || player.bankrupt || this.state.phase !== 'end' || player.money < 0) return null;
     const own = this.state.spaces.filter(s => s.owner === player.id && this.tradeEligibility(s.index,player.id).ok && !completesGroup(s,player.id));
     for (const target of this.activePlayers()) {
-      if (!target.computer || target.id === player.id || target.money < 0) continue;
+      if (Boolean(target.computer) === humanTargets || target.id === player.id || target.money < 0) continue;
       const wants = this.state.spaces.filter(s => s.owner === target.id && this.tradeEligibility(s.index,target.id).ok && completesGroup(s,player.id) && !completesGroup(s,target.id));
       for (const requested of wants) {
         const offered = own.find(s => completesGroup(s,target.id) && s.colorGroup !== requested.colorGroup);
@@ -59,7 +59,32 @@
     return null;
   };
 
-  Game.trade = function (input) {
+  Game.queueHumanTrade = function () {
+    if (!this.state || this.state.humanTrade || this.state.humanTradeAttempted) return false;
+    const offer = this.computerTradeOffer(true);
+    if (!offer) return false;
+    this.state.humanTradeAttempted = true;
+    this.state.humanTrade = { ...offer, fromPlayerId: this.currentPlayer().id };
+    this.emit();
+    return true;
+  };
+
+  const humanConsent = Symbol('humanConsent');
+  Game.respondHumanTrade = function (accept) {
+    const offer = this.state?.humanTrade;
+    if (!offer || this.state.phase !== 'end' || this.currentPlayer()?.id !== offer.fromPlayerId || !this.currentPlayer().computer) return { ok:false, reason:'No current computer offer.' };
+    this.state.humanTrade = null;
+    if (accept === true) {
+      const result = this.trade(offer, humanConsent);
+      if (!result.ok) this.emit();
+      return result;
+    }
+    this.log(this.state.players[offer.targetPlayerId].name + ' declined the computer trade offer.');
+    this.emit();
+    return {ok:true, declined:true};
+  };
+
+  Game.trade = function (input, acceptedOffer) {
     if (!this.state) return { ok: false, reason: 'No game is running.' };
     if (!['roll', 'end'].includes(this.state.phase)) {
       return { ok: false, reason: 'Trades are available before rolling or after landing actions are resolved.' };
@@ -70,6 +95,8 @@
     const target = this.state.players[targetId];
     if (!from || from.bankrupt) return { ok: false, reason: 'The current player cannot trade.' };
     if (!target || target.bankrupt || target.id === from.id) return { ok: false, reason: 'Choose another active player.' };
+
+    if (from.computer && !target.computer && acceptedOffer !== humanConsent) return {ok:false,reason:'Human consent is required for this offer.'};
 
     const offerCash = cashValue(input && input.offerCash);
     const requestCash = cashValue(input && input.requestCash);
