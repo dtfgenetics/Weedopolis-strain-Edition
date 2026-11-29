@@ -33,7 +33,15 @@ window.addEventListener('DOMContentLoaded', function () {
 
   function syncMobilePrimaryAction(state) {
     const player = state && state.players ? state.players[state.turn] : null;
-    const canRoll = Boolean(state && state.phase === 'roll' && player && !player.bankrupt);
+    if (player?.computer && state.phase !== 'auction' && state.phase !== 'finished') {
+      mobilePrimaryButton.textContent = 'Computer turn';
+      mobilePrimaryButton.disabled = true;
+      mobilePrimaryButton.setAttribute('aria-disabled', 'true');
+      mobilePrimaryButton.setAttribute('aria-label', 'Computer is taking its turn');
+      mobilePrimaryButton.dataset.mobileAction = 'inactive';
+      return;
+    }
+    const canRoll = Boolean(state && state.phase === 'roll' && player && !player.bankrupt && !player.computer);
     const needsTurnAction = Boolean(state && !canRoll && state.phase !== 'finished');
 
     mobilePrimaryButton.classList.toggle('turn-action-mode', needsTurnAction);

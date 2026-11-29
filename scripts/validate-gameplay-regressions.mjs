@@ -217,3 +217,13 @@ state.phase = 'finished';
 assert.equal(game.stepComputer(), false);
 
 console.log("Weedopolis gameplay regression validation passed.");
+
+game.newGame(['Human','Computer'], { computerSeats: [1] });
+assert.equal(game.state.players[0].computer, false);
+assert.equal(game.state.players[1].computer, true);
+game.save();
+game.state = null;
+assert.equal(game.load(), true);
+assert.equal(game.state.players[1].computer, true, 'solo seat must survive reload');
+state = freshGame();
+assert.equal(state.players.every(p => !p.computer), true, 'local games remain human-controlled');

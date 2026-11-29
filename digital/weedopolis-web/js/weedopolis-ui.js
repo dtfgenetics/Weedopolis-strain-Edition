@@ -25,6 +25,8 @@ window.addEventListener('DOMContentLoaded', function () {
   let previousMovement = null;
   let previousPositions = new Map();
   let movementCleanup = null;
+  let computerTimer = null;
+  let soloMode;
 
   function makeElement(tag, className, text) {
     const element = document.createElement(tag);
@@ -64,6 +66,16 @@ window.addEventListener('DOMContentLoaded', function () {
 
   function buildPlayerInputs() {
     names.textContent = '';
+    const modeLabel = makeElement('label', 'player-name-field');
+    modeLabel.appendChild(makeElement('span', '', 'Game mode'));
+    soloMode = document.createElement('select');
+    for (const [value, label] of [['local','Local pass-and-play'],['solo','Solo vs computer']]) {
+      const option = makeElement('option', '', label);
+      option.value = value;
+      soloMode.appendChild(option);
+    }
+    modeLabel.appendChild(soloMode);
+    names.appendChild(modeLabel);
     for (let i = 1; i <= 8; i += 1) {
       const label = makeElement('label', 'player-name-field');
       const caption = makeElement('span', '', 'Player ' + i + (i <= 2 ? ' (required)' : ' (optional)'));
@@ -77,6 +89,13 @@ window.addEventListener('DOMContentLoaded', function () {
       label.append(caption, input);
       names.appendChild(label);
     }
+    soloMode.addEventListener('change', () => {
+      const solo = soloMode.value === 'solo';
+      Array.from(names.querySelectorAll('input')).forEach((input, index) => {
+        input.disabled = solo && index > 0;
+        input.closest('label').hidden = solo && index > 0;
+      });
+    });
   }
 
   function selectSpace(spaceIndex, state) {
@@ -215,6 +234,11 @@ window.addEventListener('DOMContentLoaded', function () {
     state.players.filter(function (player) { return !player.bankrupt; }).forEach(function (player) {
       const label = makeElement('label', 'auction-field');
       label.appendChild(makeElement('span', '', player.token + ' ' + player.name + ' (max ' + formatMoney(player.money) + ')'));
+      if (player.computer) {
+        label.appendChild(makeElement('span', '', 'Computer bid calculated automatically'));
+        grid.appendChild(label);
+        return;
+      }
       const input = document.createElement('input');
       input.type = 'number';
       input.min = '0';
@@ -229,7 +253,7 @@ window.addEventListener('DOMContentLoaded', function () {
 
     container.appendChild(grid);
     container.appendChild(makeButton('Resolve Auction', function () {
-      const bids = {};
+      const bids = Object.fromEntries(state.players.filter(p => p.computer && !p.bankrupt).map(p => [p.id, Game.computerBid(p, space)]));
       grid.querySelectorAll('input').forEach(function (input) {
         bids[input.dataset.playerId] = Math.max(0, Number(input.value || 0));
       });
@@ -273,7 +297,9 @@ window.addEventListener('DOMContentLoaded', function () {
 
     const actions = makeElement('div', 'action-row');
 
-    if (state.phase === 'roll') {
+    if (player.computer && state.phase !== 'auction' && state.phase !== 'finished') {
+      turn.appendChild(makeElement('p', 'pending-card', player.name + ' is taking a turn…'));
+    } else if (state.phase === 'roll') {
       actions.appendChild(makeButton('Roll Dice', function () { Game.rollDice(); }, { className: 'primary' }));
       if (player.inJail) {
         actions.appendChild(makeButton(player.jailFreeCards > 0 ? 'Use Trim Jail Card' : 'Pay 50 BB to Leave', function () { Game.payToLeaveJail(); }));
@@ -408,7 +434,7 @@ window.addEventListener('DOMContentLoaded', function () {
   function syncTopControls(state) {
     const player = state && state.players ? state.players[state.turn] : null;
     currentBalance.textContent = Number(player ? player.money : DATA.startMoney).toLocaleString();
-    const canRoll = Boolean(state && state.phase === 'roll' && player && !player.bankrupt);
+    const canRoll = Boolean(state && state.phase === 'roll' && player && !player.bankrupt && !player.computer);
     mobileRollButton.disabled = !canRoll;
     mobileRollButton.setAttribute('aria-disabled', String(!canRoll));
   }
@@ -480,6 +506,18 @@ window.addEventListener('DOMContentLoaded', function () {
     }
   }
 
+  function scheduleComputer(state) {
+    clearTimeout(computerTimer);
+    computerTimer = null;
+    const current = state?.players[state.turn];
+    if (!current?.computer || state.phase === 'finished' || state.phase === 'auction') return;
+    const delay = movementCleanup ? 1900 : 500;
+    computerTimer = setTimeout(() => {
+      if (Game.state !== state || !Game.currentPlayer()?.computer || state.phase === 'auction') return;
+      Game.stepComputer();
+    }, delay);
+  }
+
   function render(state) {
     setup.classList.toggle('hidden', Boolean(state));
     if (state && state.pending && Number.isInteger(state.pending.spaceIndex)) selectedSpaceIndex = state.pending.spaceIndex;
@@ -490,6 +528,10 @@ window.addEventListener('DOMContentLoaded', function () {
     renderLog(state);
     syncTopControls(state);
     animateMovement(state);
+    scheduleComputer(state);
+    if (state?.players[state.turn]?.computer) {
+      manage.querySelectorAll('button, input, select').forEach(control => { control.disabled = true; });
+    }
   }
 
   buildPlayerInputs();
@@ -499,7 +541,8 @@ window.addEventListener('DOMContentLoaded', function () {
   startButton.addEventListener('click', function () {
     const playerNames = Array.from(names.querySelectorAll('input')).map(function (input) { return input.value; });
     selectedSpaceIndex = null;
-    Game.newGame(playerNames);
+    if (soloMode.value === 'solo') Game.newGame([playerNames[0].trim() || 'Player 1', 'Computer'], { computerSeats: [1] });
+    else Game.newGame(playerNames);
   });
 
   loadButton.addEventListener('click', function () {
@@ -511,7 +554,7 @@ window.addEventListener('DOMContentLoaded', function () {
   });
 
   mobileRollButton.addEventListener('click', function () {
-    if (Game.state && Game.state.phase === 'roll') Game.rollDice();
+    if (Game.state && Game.state.phase === 'roll' && !Game.currentPlayer()?.computer) Game.rollDice();
   });
 
   newGameButton.addEventListener('click', function () {
