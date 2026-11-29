@@ -63,6 +63,7 @@ try{
     await page.waitForFunction(()=>window.WeedopolisGame.state.players[window.WeedopolisGame.state.turn].computer);
     await page.waitForFunction(()=>window.WeedopolisGame.state.rollSequence>1,{},{timeout:15000});
     await page.reload();
+    for(const id of ['loadGameBtn','newGameTopBtn','soundToggleBtn']) assert.ok(await page.locator('#'+id).isVisible(),id+' must remain reachable on mobile');
     await page.locator('#loadGameBtn').click();
     assert.equal(await page.evaluate(()=>window.WeedopolisGame.state.players.length),3);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,'No page-level horizontal overflow');
