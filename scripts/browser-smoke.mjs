@@ -33,6 +33,8 @@ try{
     await page.locator('#startGameBtn').click();
     assert.equal(await page.evaluate(()=>window.WeedopolisGame.state.players.length),3);
     assert.equal(await page.locator('#board .tile').count(),40);
+    assert.equal(await page.locator('.portfolio-stats').count(),3);
+    assert.match(await page.locator('.portfolio-stats').first().innerText(),/Complete groups/i);
     assert.ok(await page.locator('.turn-guidance').isVisible());
     // Seed the normal engine stream before rolling to make this UI path repeatable.
     await page.evaluate(()=>{window.WeedopolisGame.state.seedState=123;});
@@ -43,6 +45,8 @@ try{
       await page.locator('#turnPanel button').filter({hasText:/^Buy /}).click();
     }
     assert.equal(await page.evaluate(()=>window.WeedopolisGame.state.phase),'end');
+    const holding=page.locator('.portfolio-holdings').first();
+    if(await holding.count()){await holding.locator('summary').click();const link=holding.locator('.portfolio-deed-link').first();const name=await link.textContent();await link.click();assert.equal(await page.locator('.runtime-deed .deed-header strong').textContent(),name);}
     await page.locator('#board .tile[data-space-index="1"]').click();
     assert.ok(await page.locator('.runtime-deed').isVisible());
     const deed=await page.locator('.runtime-deed').innerText();
