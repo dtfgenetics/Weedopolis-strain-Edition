@@ -83,9 +83,20 @@ function updateHud(state,index){
      Game.auctionCurrent(bids);
    });actions.append(submit,status);
  }
- const original=document.querySelector('#turnPanel .action-row');
- for(const button of original?.querySelectorAll('button')||[]){
-   const copy=document.createElement('button');copy.type='button';copy.textContent=button.textContent;copy.disabled=button.disabled;copy.className=button.className;copy.addEventListener('click',()=>{if(button.isConnected&&!button.disabled)button.click();});actions.append(copy);
+ // Module listeners may run before the DOMContentLoaded flat-board listener.
+ // Derive controls from the current engine state, never from stale DOM.
+ const action=(label,fn,disabled=false,primary=false)=>{
+   const button=document.createElement('button');button.type='button';button.textContent=label;button.disabled=disabled;if(primary)button.className='primary';
+   const phase=state.phase,turn=state.turn,pending=state.pending,offer=state.humanTrade;
+   button.addEventListener('click',()=>{if(Game.state===state&&state.phase===phase&&state.turn===turn&&state.pending===pending&&state.humanTrade===offer&&!button.disabled)fn();});actions.append(button);
+ };
+ if(state&&current){
+   if(state.humanTrade){action('Accept Offer',()=>Game.respondHumanTrade(true),false,true);action('Decline Offer',()=>Game.respondHumanTrade(false));}
+   else if(!current.computer&&!current.bankrupt){
+     if(state.phase==='roll'){action('Roll Dice',()=>Game.rollDice(),false,true);if(current.inJail)action(current.jailFreeCards>0?'Use Trim Jail Card':'Pay 50 BB to Leave',()=>Game.payToLeaveJail());}
+     else if(state.phase==='action'&&state.pending?.type==='buy'){const lot=state.spaces[state.pending.spaceIndex];action('Buy '+lot.name,()=>Game.buyCurrent(),current.money<lot.price,true);action('Send to Auction',()=>Game.declineCurrent());}
+     else if(state.phase==='end')action('End Turn',()=>Game.nextTurn(),false,true);
+   }
  }
  const cardList=state?.turnCards?.length?state.turnCards:state?.pending?.card?[state.pending.card]:[];
  for(const card of cardList){const message=document.createElement('p');message.className='city-card-notice';message.textContent=card.deck+' · '+card.text;actions.prepend(message);}
