@@ -6,6 +6,7 @@ import { makeDice } from './city-dice.js';
 import { buildCityEnvironment } from './city-environment.js';
 import { createDevelopment } from './city-development.js';
 import { decorateLandmark, landmarks } from './city-landmarks.js';
+import { createCharacter, characterNames } from './city-characters.js';
 // OrbitControls setup adapted from Bizangel/MonopolyClone CameraController.tsx.
 // Copyright (c) 2022 Luis De Ávila; see licenses/monopolyclone-MIT.txt.
 const Game=window.WeedopolisGame, DATA=window.WEEDOPOLIS_EDITION;
@@ -18,17 +19,7 @@ const plots=[],actors=new Map(),palette=[0xe9b749,0xe45d53,0x42a1d3,0x9b69d4,0x6
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mesh=(geometry,color)=>new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,roughness:.7}));
 const box=(w,h,d,color,x,y,z,parent)=>{const m=mesh(new THREE.BoxGeometry(w,h,d),color);m.position.set(x,y,z);parent.add(m);return m;};
-function actor(player){
- const root=new THREE.Group(),body=new THREE.Group();root.add(body);
- box(.55,.68,.36,palette[(Number(player.id)||0)%8],0,.78,0,body);
- const head=mesh(new THREE.SphereGeometry(.25,12,8),0xe7bb91);head.position.y=1.35;body.add(head);
- const legs=[],arms=[];
- for(const side of [-1,1]){
-   const leg=new THREE.Group();leg.position.set(side*.15,.48,0);box(.22,.45,.24,0x283b42,0,-.22,0,leg);body.add(leg);legs.push(leg);
-   const arm=new THREE.Group();arm.position.set(side*.37,1,0);box(.17,.42,.18,palette[(Number(player.id)||0)%8],0,-.19,0,arm);body.add(arm);arms.push(arm);
- }
- scene.add(root);return {root,body,legs,arms};
-}
+function actor(player){return createCharacter(THREE,scene,player,palette[(Number(player.id)||0)%8]);}
 function positionActor(a,p){const pt=boardPoint(p.position);a.root.position.set(pt.x+(p.id%3-1)*.55,.23,pt.z+(Math.floor(p.id/3)-1)*.48);}
 function createPlot(space){
  const pt=boardPoint(space.index),root=new THREE.Group();root.position.set(pt.x,0,pt.z);scene.add(root);
@@ -88,7 +79,7 @@ function updateHud(state,index){
  }
 
  for(const p of state?.players||[]){
- const item=document.createElement('span');item.className='city-balance'+(p.id===current?.id?' current':'');item.textContent=p.name+' · '+money(p.money)+(p.bankrupt?' · Out':'');balances.append(item);
+ const item=document.createElement('span');item.className='city-balance'+(p.id===current?.id?' current':'');item.title=characterNames[p.id%8];item.textContent=p.name+' · '+money(p.money)+(p.bankrupt?' · Out':'');balances.append(item);
  }
  // Reuse the actual game controls (not cloned controls) so auction and trade
  // event handlers, validation, consent, and accessibility remain intact.
@@ -187,10 +178,10 @@ function tick(now){
  if(walk&&now>=walk.start){
    dice.hide();
    const a=actors.get(walk.id),t=Math.min(1,(now-walk.start)/walk.duration),p=sampleRoute(walk.points,t);
-   a.root.position.set(p.x,.23,p.z);a.root.rotation.y=p.yaw;
+   a.root.position.set(p.x,.23,p.z);a.root.rotation.y=p.yaw;a.body.position.y=Math.abs(Math.sin(now*.018))*.045;
    const gait=Math.sin(now*.018)*.55*(1-t*.25);a.legs.forEach((l,i)=>l.rotation.x=gait*(i?1:-1));a.arms.forEach((l,i)=>l.rotation.x=-gait*(i?1:-1));
    if(following){const target=new THREE.Vector3(p.x,1,p.z);const delta=target.clone().sub(controls.target).multiplyScalar(.12);controls.target.add(delta);camera.position.add(delta);}
-   if(t===1){const destination=walk.destination;a.legs.forEach(l=>l.rotation.x=0);a.arms.forEach(l=>l.rotation.x=0);walk=null;sync(lastState);if(following)focusPlot(destination);}
+   if(t===1){const destination=walk.destination;a.legs.forEach(l=>l.rotation.x=0);a.arms.forEach(l=>l.rotation.x=0);a.body.position.y=0;walk=null;sync(lastState);if(following)focusPlot(destination);}
  }
  if(arrival&&!walk){
    const t=arrival.duration===0?1:Math.min(1,(now-arrival.start)/arrival.duration),e=t*t*(3-2*t);
