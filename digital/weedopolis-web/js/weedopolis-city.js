@@ -216,7 +216,7 @@ function open(){
    lighting=createCityLighting(THREE,scene,renderer);
    box(36,.5,36,0x395944,0,-.25,0,scene);box(28,.1,28,0x708c68,0,.02,0,scene);
    environment=buildCityEnvironment(THREE,scene);
-   festival=buildFestival(THREE,scene);
+   festival=buildFestival(THREE,scene);host.dataset.festival='ready';
    for(const space of DATA.spaces)plots.push(createPlot(space));
    renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();close();toggle.textContent='3D unavailable';toggle.disabled=true;});
    observer=new ResizeObserver(resize);observer.observe(host);
