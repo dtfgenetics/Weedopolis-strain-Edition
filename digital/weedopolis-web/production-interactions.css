@@ -249,3 +249,13 @@ button,.mobile-game-dock a,.mobile-game-dock button{min-height:44px}
 .session-guide,.turn-guidance{border:1px solid #a68b59;border-radius:10px;padding:.65rem .8rem;margin:.65rem 0;color:#233b2b;background:#f6edd6;line-height:1.45}
 .session-guide summary,.turn-guidance summary{cursor:pointer;min-height:44px;display:list-item;padding:.55rem 0;font-weight:800}
 .session-guide li{margin-block:.4rem}.turn-guidance p{margin:.25rem 0;font-size:.86rem}
+
+/* Compact screens retain every essential session command. */
+@media(max-width:420px){
+  .game-command-bar{display:flex;flex-wrap:wrap;gap:.4rem}
+  .game-command-bar .command-left{flex:1 1 100%;min-width:0}
+  .game-command-bar .command-right{flex:1 1 100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,1fr));gap:.3rem}
+  .game-command-bar .utility-button{display:inline-flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:.3rem;white-space:normal;font-size:.72rem}
+  .game-command-bar .bud-bucks-display{min-width:0;padding:.3rem;justify-content:center}
+  .game-command-bar .bud-bucks-display strong{font-size:.85rem;overflow-wrap:anywhere}
+}
