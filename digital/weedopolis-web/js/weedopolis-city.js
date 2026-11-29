@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
 import { boardPoint, routePoints, sampleRoute } from './city-layout.js';
+import { buildLocation } from './city-buildings.js';
 // OrbitControls setup adapted from Bizangel/MonopolyClone CameraController.tsx.
 // Copyright (c) 2022 Luis De Ávila; see licenses/monopolyclone-MIT.txt.
 const Game=window.WeedopolisGame, DATA=window.WEEDOPOLIS_EDITION;
@@ -15,12 +16,12 @@ const mesh=(geometry,color)=>new THREE.Mesh(geometry,new THREE.MeshStandardMater
 const box=(w,h,d,color,x,y,z,parent)=>{const m=mesh(new THREE.BoxGeometry(w,h,d),color);m.position.set(x,y,z);parent.add(m);return m;};
 function actor(player){
  const root=new THREE.Group(),body=new THREE.Group();root.add(body);
- box(.55,.68,.36,palette[player.id%8],0,.78,0,body);
+ box(.55,.68,.36,palette[(Number(player.id)||0)%8],0,.78,0,body);
  const head=mesh(new THREE.SphereGeometry(.25,12,8),0xe7bb91);head.position.y=1.35;body.add(head);
  const legs=[],arms=[];
  for(const side of [-1,1]){
    const leg=new THREE.Group();leg.position.set(side*.15,.48,0);box(.22,.45,.24,0x283b42,0,-.22,0,leg);body.add(leg);legs.push(leg);
-   const arm=new THREE.Group();arm.position.set(side*.37,1,0);box(.17,.42,.18,palette[player.id%8],0,-.19,0,arm);body.add(arm);arms.push(arm);
+   const arm=new THREE.Group();arm.position.set(side*.37,1,0);box(.17,.42,.18,palette[(Number(player.id)||0)%8],0,-.19,0,arm);body.add(arm);arms.push(arm);
  }
  scene.add(root);return {root,body,legs,arms};
 }
@@ -32,14 +33,11 @@ function createPlot(space){
  if(Math.abs(pt.x)>Math.abs(pt.z))inward.z=0;else inward.x=0;
  inward.normalize();
  const building=new THREE.Group();building.position.copy(inward.multiplyScalar(.72));root.add(building);
- const color=space.color||'#859670',height=.8+(space.index%4)*.28;
- box(1.38,height,1.25,color,0,height/2+.22,0,building);
- box(1.58,.17,1.45,0x344a36,0,height+.31,0,building);
- for(const side of [-1,1])box(.35,.4,.035,0xb9e5e4,side*.36,.65,.64,building);
- const roof=mesh(new THREE.ConeGeometry(1.02,.6,4),color);roof.rotation.y=Math.PI/4;roof.position.y=height+.7;building.add(roof);
+ building.rotation.y=Math.atan2(-inward.x,-inward.z);
+ const kind=buildLocation(THREE,building,space);
  const developments=new THREE.Group();root.add(developments);
  for(let i=0;i<5;i++){const m=box(.37,.45,.37,i===4?0xd6b359:0x69a65b,-1.08+i*.48,.46,-1.06,developments);m.visible=false;}
- const label=document.createElement('button');label.type='button';label.className='city-label';label.dataset.cityIndex=String(space.index);label.textContent=space.name+(space.price?' · '+space.price+' BB':'');label.addEventListener('click',()=>{focusPlot(space.index);document.querySelector('#board [data-space-index="'+space.index+'"]')?.click();});labels.append(label);
+ const label=document.createElement('button');label.type='button';label.className='city-label';label.dataset.cityIndex=String(space.index);label.dataset.architecture=kind;label.textContent=space.name+(space.price?' · '+space.price+' BB':'');label.addEventListener('click',()=>{focusPlot(space.index);document.querySelector('#board [data-space-index="'+space.index+'"]')?.click();});labels.append(label);
  return {root,base,building,developments,label,space};
 }
 function focusPlot(index){if(!camera)return;following=false;const p=boardPoint(index);controls.target.set(p.x,1,p.z);camera.position.set(p.x+7,10,p.z+8);controls.update();}
