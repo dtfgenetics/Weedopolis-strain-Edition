@@ -152,6 +152,8 @@
     },
 
     nextTurn() {
+      if (this.state.humanTrade) return;
+      this.state.humanTradeAttempted = false;
       if (this.activePlayers().length <= 1) {
         this.state.phase = 'finished';
         this.log(`${this.activePlayers()[0]?.name || 'No player'} wins Weedopolis.`);
@@ -556,7 +558,7 @@
 
     computerDecision() {
       const state = this.state;
-      if (!state || state.phase === 'finished') return null;
+      if (!state || state.phase === 'finished' || state.humanTrade) return null;
       const player = this.currentPlayer();
       if (!player || player.bankrupt) return { type: 'end' };
       if (state.phase === 'roll') {
