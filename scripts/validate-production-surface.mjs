@@ -72,3 +72,10 @@ function uiIncludesInternalAssetCopy() {
 }
 
 console.log('Weedopolis production surface validation passed');
+
+const ui = fs.readFileSync('digital/weedopolis-web/js/weedopolis-ui.js','utf8');
+const audio = fs.readFileSync('digital/weedopolis-web/js/weedopolis-audio.js','utf8');
+assert(ui.includes("if (!asset?.webReady) return;"),'Missing verified deed exports must not trigger image requests');
+assert(ui.includes('deed-details') && ui.includes('DATA.categoryRent') && ui.includes('DATA.utilityMultipliers'),'Runtime deeds must include all ownership rule types');
+assert(html.includes('soundToggleBtn') && html.includes('js/weedopolis-audio.js'),'Audio control and runtime must ship together');
+assert(audio.includes("getItem(key)==='true'") && audio.includes('document.hidden'),'Audio must default off and suppress hidden-page cues');

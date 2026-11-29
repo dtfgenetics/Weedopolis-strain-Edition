@@ -234,3 +234,14 @@ button,.mobile-game-dock a,.mobile-game-dock button{min-height:44px}
 .player-name-field[hidden] { display:none !important; }
 .player-name-field select { width:100%; min-height:44px; border-radius:8px; padding:8px; font:inherit; }
 @media(prefers-reduced-motion:reduce) { .die-settle { animation:none; } }
+
+/* Functional digital deeds; approved artwork is a separate optional export. */
+.property-art-slot:has(.runtime-deed) { display:grid;gap:.75rem;align-items:start;height:auto;min-height:0;aspect-ratio:auto;background:none;padding:.25rem; }
+.runtime-deed { overflow:hidden;border:2px solid #9f814c;border-radius:12px;background:#f6edd6;color:#203529;text-align:left;box-shadow:0 6px 16px #0003; }
+.deed-header { display:grid;gap:4px;padding:12px;background:var(--deed-color,#254b39);color:#fff;text-shadow:0 1px 3px #000; }
+.deed-header small { font-size:.72rem;text-transform:uppercase;letter-spacing:.07em; }
+.deed-header strong { font-size:1.15rem;overflow-wrap:anywhere; }
+.deed-details { margin:0;padding:10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0;font-size:.82rem; }
+.deed-details dt,.deed-details dd { padding:5px 3px;border-bottom:1px solid #cbbd9b; }
+.deed-details dd { margin:0;text-align:right;font-weight:750; }
+.deed-status { padding:8px 10px;margin:0;background:#e6d9b9;font-size:.8rem;font-weight:700; }

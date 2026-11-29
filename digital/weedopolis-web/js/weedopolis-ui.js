@@ -373,39 +373,44 @@ window.addEventListener('DOMContentLoaded', function () {
     propertyArtSlot.textContent = '';
     propertyArtSlot.style.removeProperty('background-image');
     propertyArtSlot.dataset.assetId = '';
-
+    propertyArtSlot.removeAttribute('role');
+    propertyArtSlot.removeAttribute('aria-label');
+    propertyArtSlot.dataset.artStatus = 'runtime-deed';
     if (!space || !isOwnable(space)) {
       propertyAssetChip.textContent = 'Property details';
       propertyArtSlot.appendChild(makeElement('span', '', 'Select an ownership space'));
       return;
     }
-
-    const asset = ASSETS.bySpaceIndex && ASSETS.bySpaceIndex[space.index];
-    if (!asset) {
-      propertyAssetChip.textContent = 'Artwork unavailable';
-      propertyArtSlot.appendChild(makeElement('span', '', space.name));
-      return;
+    const asset = ASSETS.bySpaceIndex?.[space.index];
+    propertyArtSlot.dataset.assetId = asset?.id || '';
+    propertyAssetChip.textContent = space.type === 'property' ? 'Property deed' : 'Ownership card';
+    const deed = makeElement('article','runtime-deed');
+    deed.style.setProperty('--deed-color',space.color);
+    const header = makeElement('header','deed-header');
+    header.append(makeElement('small','','Weedopolis · '+(space.type==='category'?'Premium Line':space.type==='utility'?'Utility':'Property')),makeElement('strong','',space.name));
+    deed.appendChild(header);
+    const rows = [['Purchase',formatMoney(space.price)],['Mortgage',formatMoney(space.mortgageValue)],['Redeem',formatMoney(Math.ceil(space.mortgageValue*1.1))]];
+    if (space.type==='property') {
+      rows.push(['Base rent',formatMoney(space.rent[0])],['Complete group',formatMoney(space.rent[0]*2)]);
+      for(let n=1;n<=4;n++) rows.push([n+' Grow Tent'+(n===1?'':'s'),formatMoney(space.rent[n])]);
+      rows.push(['Dispensary',formatMoney(space.rent[5])],['Each upgrade',formatMoney(space.upgradeCost)]);
+    } else if (space.type==='category') {
+      DATA.categoryRent.forEach((rent,i)=>rows.push([(i+1)+' Premium Line'+(i?'s':''),formatMoney(rent)]));
+    } else {
+      rows.push(['One utility',DATA.utilityMultipliers.one+' × roll basis'],['Both utilities',DATA.utilityMultipliers.both+' × roll basis'],['Roll basis','Greater of dice total or 7']);
     }
-
-    propertyArtSlot.dataset.assetId = asset.id;
-    propertyAssetChip.textContent = asset.type === 'property' ? 'Property card' : 'Ownership card';
-
-    const image = new Image();
-    image.alt = 'Verified Weedopolis ownership card for ' + asset.name;
-    image.loading = 'lazy';
-    image.decoding = 'async';
-    image.src = asset.webImage;
-    image.addEventListener('load', function () {
-      propertyArtSlot.dataset.artStatus = 'verified-web-export-loaded';
-    });
-    image.addEventListener('error', function () {
-      propertyArtSlot.textContent = '';
-      propertyArtSlot.dataset.artStatus = 'verified-master-web-export-pending';
-      const fallback = makeElement('div', 'verified-art-fallback');
-      fallback.appendChild(makeElement('strong', '', asset.name));
-      fallback.appendChild(makeElement('span', '', 'Card artwork is still loading. Gameplay details remain available below.'));
-      propertyArtSlot.appendChild(fallback);
-    });
+    const details=makeElement('dl','deed-details');
+    for(const [label,value] of rows) details.append(makeElement('dt','',label),makeElement('dd','',value));
+    deed.append(details,makeElement('p','deed-status',space.mortgaged?'Mortgaged · no rent':space.owner===null?'Available to purchase':'Owned by '+(Game.state?.players[space.owner]?.name || 'player')));
+    propertyArtSlot.appendChild(deed);
+    if (!asset?.webReady) return;
+    const image=new Image();
+    image.alt=asset.name+' original ownership card';
+    image.loading='lazy';
+    image.decoding='async';
+    image.addEventListener('load',()=>{if(image.parentNode===propertyArtSlot) propertyArtSlot.dataset.artStatus='verified-web-export-loaded';});
+    image.addEventListener('error',()=>image.remove());
+    image.src=asset.webImage;
     propertyArtSlot.appendChild(image);
   }
 
