@@ -572,6 +572,8 @@
         return { type: 'auction', bids: Object.fromEntries(this.activePlayers().map(p => [p.id, this.computerBid(p, space)])) };
       }
       if (state.phase === 'end') {
+        const trade = this.computerTradeOffer?.();
+        if (trade) return { type: 'trade', offer: trade };
         const candidates = state.spaces.filter(s => this.canUpgrade(s.index) && player.money - s.upgradeCost >= 350);
         candidates.sort((a,b) => a.upgradeCost - b.upgradeCost || a.index - b.index);
         return candidates.length ? { type: 'upgrade', index: candidates[0].index } : { type: 'end' };
@@ -589,6 +591,7 @@
         case 'decline': this.declineCurrent(); break;
         case 'auction': this.auctionCurrent(decision.bids); break;
         case 'upgrade': this.upgrade(decision.index); break;
+        case 'trade': return Boolean(this.trade(decision.offer)?.ok);
         case 'end': this.nextTurn(); break;
         default: return false;
       }
