@@ -10,3 +10,6 @@
 .city-open .board-frame{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .city-open .game-shell{grid-template-columns:minmax(0,1fr) minmax(260px,310px)}
 @media(max-width:960px){.city-open .game-shell{grid-template-columns:minmax(0,1fr)}#cityViewport{height:60vh;min-height:360px}.city-label{font-size:9px;max-width:100px}}
+
+.city-label-selected{background:#f5e4ad;color:#122d20;border:2px solid #fff4c4;z-index:5;font-size:12px;font-weight:800;box-shadow:0 3px 12px #102d2066}
+.city-open #cityViewport{height:calc(100dvh - 150px);min-height:360px;max-height:none}
