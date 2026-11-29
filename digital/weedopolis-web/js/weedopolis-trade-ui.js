@@ -51,10 +51,10 @@ window.addEventListener('DOMContentLoaded', function () {
     if (!state || state.phase === 'finished') return;
 
     const current = state.players[state.turn];
-    if (!current || current.bankrupt) return;
+    if (!current || current.bankrupt || current.computer) return;
 
     const targets = state.players.filter(function (player) {
-      return !player.bankrupt && player.id !== current.id;
+      return !player.bankrupt && !player.computer && player.id !== current.id;
     });
     if (targets.length === 0) return;
 
