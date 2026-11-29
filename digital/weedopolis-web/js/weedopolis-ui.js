@@ -28,6 +28,8 @@ window.addEventListener('DOMContentLoaded', function () {
   let computerTimer = null;
   let soloMode;
   let opponentCount;
+  let difficultySelect;
+  let previousRoll = null;
 
   function makeElement(tag, className, text) {
     const element = document.createElement(tag);
@@ -88,6 +90,18 @@ window.addEventListener('DOMContentLoaded', function () {
     countLabel.appendChild(opponentCount);
     countLabel.hidden = true;
     names.appendChild(countLabel);
+    const difficultyLabel = makeElement('label','player-name-field');
+    difficultyLabel.appendChild(makeElement('span','','Computer strategy'));
+    difficultySelect = document.createElement('select');
+    for (const [value,label] of [['relaxed','Relaxed — conservative spending'],['standard','Standard — balanced strategy'],['expert','Expert — aggressive investment']]) {
+      const option = makeElement('option','',label);
+      option.value = value;
+      difficultySelect.appendChild(option);
+    }
+    difficultySelect.value = 'standard';
+    difficultyLabel.appendChild(difficultySelect);
+    difficultyLabel.hidden = true;
+    names.appendChild(difficultyLabel);
     for (let i = 1; i <= 8; i += 1) {
       const label = makeElement('label', 'player-name-field');
       const caption = makeElement('span', '', 'Player ' + i + (i <= 2 ? ' (required)' : ' (optional)'));
@@ -104,6 +118,7 @@ window.addEventListener('DOMContentLoaded', function () {
     soloMode.addEventListener('change', () => {
       const solo = soloMode.value === 'solo';
       countLabel.hidden = !solo;
+      difficultyLabel.hidden = !solo;
       Array.from(names.querySelectorAll('input')).forEach((input, index) => {
         input.disabled = solo && index > 0;
         input.closest('label').hidden = solo && index > 0;
@@ -116,6 +131,7 @@ window.addEventListener('DOMContentLoaded', function () {
     movementCleanup?.();
     renderBoard(state);
     renderManage(state);
+    if (state?.players[state.turn]?.computer) manage.querySelectorAll('button,input,select').forEach(control=>{control.disabled=true;});
   }
 
   function renderBoard(state) {
@@ -131,7 +147,13 @@ window.addEventListener('DOMContentLoaded', function () {
     dice.setAttribute('aria-label', 'Current dice');
     const diceValues = state && state.dice ? state.dice : [0, 0];
     diceValues.forEach(function (value) {
-      dice.appendChild(makeElement('span', 'die', value || '–'));
+      const die = makeElement('span','die',value || '–');
+      if (value >= 1 && value <= 6) {
+        die.dataset.face = String(value);
+        die.setAttribute('aria-label',String(value));
+        die.setAttribute('role','img');
+      }
+      dice.appendChild(die);
     });
     center.appendChild(dice);
 
@@ -545,6 +567,11 @@ window.addEventListener('DOMContentLoaded', function () {
     setup.classList.toggle('hidden', Boolean(state));
     if (state && state.pending && Number.isInteger(state.pending.spaceIndex)) selectedSpaceIndex = state.pending.spaceIndex;
     renderBoard(state);
+    const roll = state?.rollSequence;
+    if (state?.lastDiceTotal && roll !== previousRoll && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      board.querySelectorAll('.die').forEach(die=>die.classList.add('die-settle'));
+    }
+    previousRoll = roll;
     renderTurn(state);
     renderPlayers(state);
     renderManage(state);
@@ -567,7 +594,7 @@ window.addEventListener('DOMContentLoaded', function () {
     if (soloMode.value === 'solo') {
       const count = Math.max(1,Math.min(7,Number(opponentCount.value)||1));
       const computerSeats = Array.from({length:count},(_,i)=>i+1);
-      Game.newGame([playerNames[0].trim() || 'Player 1', ...computerSeats.map(i=>'Computer '+i)], {computerSeats});
+      Game.newGame([playerNames[0].trim() || 'Player 1', ...computerSeats.map(i=>'Computer '+i)], {computerSeats,difficulty:difficultySelect.value});
     }
     else Game.newGame(playerNames);
   });

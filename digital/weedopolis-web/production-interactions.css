@@ -219,3 +219,18 @@ button,.mobile-game-dock a,.mobile-game-dock button{min-height:44px}
   .deck-card-kicker,.deck-card-number,.deck-card-copy{color:CanvasText!important}
   .board-frame .player-token,.board-frame .upgrade-badge,.board-frame .owner-badge{border:2px solid CanvasText!important}
 }
+
+/* State-driven dice presentation: no fabricated roll values. */
+.dice-display .die[data-face] { position:relative; color:transparent; background:#f5ead0; border:1px solid #ad9461; box-shadow:0 3px 0 #957b50,0 6px 12px #0005; }
+.dice-display .die[data-face]::after { content:''; position:absolute; width:14%; height:14%; left:43%; top:43%; border-radius:50%; background:#153b2c; }
+.dice-display .die[data-face="2"]::after { background:transparent; box-shadow:-.95em -.95em #153b2c,.95em .95em #153b2c; }
+.dice-display .die[data-face="3"]::after { box-shadow:-.95em -.95em #153b2c,.95em .95em #153b2c; }
+.dice-display .die[data-face="4"]::after { background:transparent; box-shadow:-.95em -.95em #153b2c,.95em -.95em #153b2c,-.95em .95em #153b2c,.95em .95em #153b2c; }
+.dice-display .die[data-face="5"]::after { box-shadow:-.95em -.95em #153b2c,.95em -.95em #153b2c,-.95em .95em #153b2c,.95em .95em #153b2c; }
+.dice-display .die[data-face="6"]::after { background:transparent; box-shadow:-.95em -.95em #153b2c,.95em -.95em #153b2c,-.95em 0 #153b2c,.95em 0 #153b2c,-.95em .95em #153b2c,.95em .95em #153b2c; }
+.dice-display .die[data-face] { font-size:clamp(8px,1.5vw,12px); }
+.die-settle { animation:weedopolis-die-settle .32s ease-out both; }
+@keyframes weedopolis-die-settle { from { transform:translateY(-7px) rotate(-18deg) scale(.92); } to { transform:none; } }
+.player-name-field[hidden] { display:none !important; }
+.player-name-field select { width:100%; min-height:44px; border-radius:8px; padding:8px; font:inherit; }
+@media(prefers-reduced-motion:reduce) { .die-settle { animation:none; } }
