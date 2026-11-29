@@ -78,6 +78,7 @@
         phase: 'roll',
         dice: [0, 0],
         lastDiceTotal: 0,
+        lastMovement: null,
         doubles: false,
         pending: null,
         decks: {
@@ -209,14 +210,34 @@
       this.emit();
     },
 
-    moveBy(player, steps) {
-      const old = player.position;
-      const destination = (old + steps + 40) % 40;
-      if (steps > 0 && old + steps >= 40) {
-        player.money += DATA.passStartBonus;
-        this.log(`${player.name} passed Start Session and collected 200 Bud Bucks.`);
+    // Report the actual route so presentation can animate without recomputing rules.
+    traceMove(position, steps) {
+      const size = this.state.spaces.length;
+      if (!Number.isInteger(position) || position < 0 || position >= size ||
+          !Number.isSafeInteger(steps) || Math.abs(steps) > size * 100) {
+        throw new RangeError('Invalid board movement');
       }
-      player.position = destination;
+      const path = [];
+      let destination = position;
+      let startCrossings = 0;
+      const direction = Math.sign(steps);
+      for (let i = 0; i < Math.abs(steps); i += 1) {
+        destination = (destination + direction + size) % size;
+        path.push(destination);
+        if (direction > 0 && destination === 0) startCrossings += 1;
+      }
+      return { destination, path, startCrossings };
+    },
+
+    moveBy(player, steps) {
+      const route = this.traceMove(player.position, steps);
+      if (route.startCrossings > 0) {
+        const reward = route.startCrossings * DATA.passStartBonus;
+        player.money += reward;
+        this.log(`${player.name} passed Start Session and collected ${reward} Bud Bucks.`);
+      }
+      this.state.lastMovement = { playerId: player.id, from: player.position, to: route.destination, path: route.path };
+      player.position = route.destination;
       this.resolveLanding(player);
     },
 

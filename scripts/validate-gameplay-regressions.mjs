@@ -167,4 +167,20 @@ assert.equal(game.load(), true, "saved Weedopolis session must load");
 assert.equal(game.state.players[0].name, "Saved Grower", "save must preserve player names");
 assert.equal(game.state.players[0].position, 17, "save must preserve position");
 
+
+state = freshGame();
+assert.equal(JSON.stringify(game.traceMove(38, 4).path), '[39,0,1,2]', 'forward route must cross Start in order');
+assert.equal(game.traceMove(38, 4).startCrossings, 1);
+assert.equal(JSON.stringify(game.traceMove(1, -3).path), '[0,39,38]', 'backward route must wrap without rewarding Start');
+assert.equal(game.traceMove(1, -3).startCrossings, 0);
+assert.equal(game.traceMove(0, 80).startCrossings, 2);
+assert.equal(game.traceMove(7, 0).destination, 7);
+assert.throws(() => game.traceMove(0, NaN), /Invalid board movement/);
+state.players[0].position = 39;
+game.moveBy(state.players[0], 1);
+assert.equal(state.players[0].money, 1500 + data.passStartBonus);
+assert.equal(state.lastMovement.from, 39);
+assert.equal(state.lastMovement.to, 0);
+assert.equal(JSON.stringify(state.lastMovement.path), '[0]');
+
 console.log("Weedopolis gameplay regression validation passed.");
