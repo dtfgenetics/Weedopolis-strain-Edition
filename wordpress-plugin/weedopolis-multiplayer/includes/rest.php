@@ -10,8 +10,10 @@ require_once WEEDOPOLIS_MP_PATH . 'includes/rest-read-room.php';
 require_once WEEDOPOLIS_MP_PATH . 'includes/rest-update-state.php';
 
 require_once WEEDOPOLIS_MP_PATH . 'includes/rest-player-ready.php';
+require_once WEEDOPOLIS_MP_PATH . 'includes/rest-start-room.php';
 
 function weedopolis_mp_register_routes() {
+    register_rest_route( 'weedopolis/v1', '/rooms/(?P<code>[A-Z0-9]+)/start', array( 'methods' => 'POST', 'callback' => 'weedopolis_mp_start_room', 'permission_callback' => '__return_true' ) );
     register_rest_route( 'weedopolis/v1', '/rooms/(?P<code>[A-Z0-9]+)/ready', array(
         'methods' => 'POST',
         'callback' => 'weedopolis_mp_player_ready',
