@@ -54,7 +54,7 @@ window.addEventListener('DOMContentLoaded', function () {
     if (!current || current.bankrupt || current.computer) return;
 
     const targets = state.players.filter(function (player) {
-      return !player.bankrupt && !player.computer && player.id !== current.id;
+      return !player.bankrupt && player.id !== current.id;
     });
     if (targets.length === 0) return;
 
@@ -84,7 +84,7 @@ window.addEventListener('DOMContentLoaded', function () {
     targets.forEach(function (player) {
       const option = document.createElement('option');
       option.value = String(player.id);
-      option.textContent = player.token + ' ' + player.name + ' · ' + formatMoney(player.money);
+      option.textContent = player.token + ' ' + player.name + (player.computer ? ' (Computer)' : '') + ' · ' + formatMoney(player.money);
       targetSelect.appendChild(option);
     });
 
@@ -139,7 +139,8 @@ window.addEventListener('DOMContentLoaded', function () {
     consentInput.type = 'checkbox';
     consentInput.setAttribute('aria-label', 'Both players approve this trade');
     consent.appendChild(consentInput);
-    consent.appendChild(makeElement('span', '', 'Both players reviewed and approve this trade.'));
+    const consentCopy = makeElement('span', '', 'Both players reviewed and approve this trade.');
+    consent.appendChild(consentCopy);
     desk.appendChild(consent);
 
     const status = makeElement('p', 'trade-status', 'Choose at least one property/category/utility to transfer.');
@@ -151,6 +152,14 @@ window.addEventListener('DOMContentLoaded', function () {
     execute.disabled = true;
     desk.appendChild(execute);
 
+    function syncConsentCopy() {
+      const computer = Boolean(targetPlayer()?.computer);
+      consentCopy.textContent = computer ? 'I approve submitting this offer to the computer.' : 'Both players reviewed and approve this trade.';
+      consentInput.setAttribute('aria-label', consentCopy.textContent);
+      execute.textContent = computer ? 'Submit Offer' : 'Execute Trade';
+    }
+    syncConsentCopy();
+
     function resetConsent() {
       consentInput.checked = false;
       execute.disabled = true;
@@ -158,6 +167,7 @@ window.addEventListener('DOMContentLoaded', function () {
 
     targetSelect.addEventListener('change', function () {
       syncTargetAssets();
+      syncConsentCopy();
       resetConsent();
     });
     [offerSpaceSelect, requestSpaceSelect, offerCash, requestCash].forEach(function (control) {
