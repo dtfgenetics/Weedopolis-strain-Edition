@@ -129,7 +129,12 @@ window.addEventListener('DOMContentLoaded', function () {
   function selectSpace(spaceIndex, state) {
     selectedSpaceIndex = Number(spaceIndex);
     movementCleanup?.();
-    renderBoard(state);
+    // Keep the selected board element mounted so keyboard focus survives inspection.
+    board.querySelectorAll('.tile').forEach(tile=>{
+      const selected=Number(tile.dataset.spaceIndex)===selectedSpaceIndex;
+      tile.classList.toggle('selected-space',selected);
+      if(tile.getAttribute('role')==='button') tile.setAttribute('aria-pressed',String(selected));
+    });
     renderManage(state);
     if (state?.players[state.turn]?.computer) manage.querySelectorAll('button,input,select').forEach(control=>{control.disabled=true;});
   }
@@ -179,6 +184,7 @@ window.addEventListener('DOMContentLoaded', function () {
       if (isOwnable(space)) {
         tile.tabIndex = 0;
         tile.setAttribute('role', 'button');
+        tile.setAttribute('aria-pressed', String(space.index === selectedSpaceIndex));
         tile.setAttribute('aria-label', 'View ' + space.name + ' property details');
         tile.addEventListener('click', function () { selectSpace(space.index, state); });
         tile.addEventListener('keydown', function (event) {
