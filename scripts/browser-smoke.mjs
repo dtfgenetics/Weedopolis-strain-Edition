@@ -45,7 +45,20 @@ try{
     assert.equal(await page.evaluate(()=>window.WeedopolisGame.state.phase),'end');
     await page.locator('#board .tile[data-space-index="1"]').click();
     assert.ok(await page.locator('.runtime-deed').isVisible());
-    assert.match(await page.locator('.runtime-deed').innerText(),/Acapulco Gold/);
+    const deed=await page.locator('.runtime-deed').innerText();
+    assert.match(deed,/Acapulco Gold/i);
+    assert.match(deed,/60 BB/);
+    assert.match(deed,/250 BB/);
+    assert.match(deed,/33 BB/);
+    // Inspect all ownership spaces using the real board controls.
+    const ownable=await page.evaluate(()=>window.WeedopolisGame.state.spaces.filter(s=>['property','category','utility'].includes(s.type)).map(s=>({index:s.index,name:s.name,price:s.price})));
+    assert.equal(ownable.length,28);
+    for(const space of ownable){
+      await page.locator('#board .tile[data-space-index="'+space.index+'"]').click();
+      const actual=await page.locator('.runtime-deed .deed-header strong').textContent();
+      assert.equal(actual,space.name);
+      assert.ok((await page.locator('.runtime-deed .deed-details').textContent()).includes(space.price.toLocaleString('en-US')+' BB'));
+    }
     await page.locator('#turnPanel button').getByText('End Turn',{exact:true}).click();
     await page.waitForFunction(()=>window.WeedopolisGame.state.players[window.WeedopolisGame.state.turn].computer);
     await page.waitForFunction(()=>window.WeedopolisGame.state.rollSequence>1,{},{timeout:15000});
