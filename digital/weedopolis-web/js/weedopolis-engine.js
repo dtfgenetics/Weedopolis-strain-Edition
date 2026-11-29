@@ -67,12 +67,13 @@
       this.state.log = this.state.log.slice(0, 80);
     },
 
-    newGame(names) {
+    newGame(names, options = {}) {
       const cleanNames = names.map((n) => n.trim()).filter(Boolean).slice(0, 8);
       while (cleanNames.length < 2) cleanNames.push(`Player ${cleanNames.length + 1}`);
+      const computerSeats = new Set(Array.isArray(options.computerSeats) ? options.computerSeats : []);
       this.state = {
         createdAt: new Date().toISOString(),
-        players: cleanNames.map(makePlayer),
+        players: cleanNames.map((name, index) => ({ ...makePlayer(name, index), computer: computerSeats.has(index) })),
         spaces: deepClone(DATA.spaces),
         turn: 0,
         phase: 'roll',
