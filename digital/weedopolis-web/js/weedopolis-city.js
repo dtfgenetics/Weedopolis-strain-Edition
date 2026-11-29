@@ -4,6 +4,7 @@ import { boardPoint, routePoints, sampleRoute } from './city-layout.js';
 import { buildLocation } from './city-buildings.js';
 import { makeDice } from './city-dice.js';
 import { buildCityEnvironment } from './city-environment.js';
+import { createDevelopment } from './city-development.js';
 // OrbitControls setup adapted from Bizangel/MonopolyClone CameraController.tsx.
 // Copyright (c) 2022 Luis De Ávila; see licenses/monopolyclone-MIT.txt.
 const Game=window.WeedopolisGame, DATA=window.WEEDOPOLIS_EDITION;
@@ -37,8 +38,8 @@ function createPlot(space){
  const building=new THREE.Group();building.position.copy(inward.multiplyScalar(.72));root.add(building);
  building.rotation.y=Math.atan2(-inward.x,-inward.z);
  const kind=buildLocation(THREE,building,space);
- const developments=new THREE.Group();root.add(developments);
- for(let i=0;i<5;i++){const m=box(.37,.45,.37,i===4?0xd6b359:0x69a65b,-1.08+i*.48,.46,-1.06,developments);m.visible=false;}
+ const developments=createDevelopment(THREE,root);
+ developments.sync(0,0,true);
  const label=document.createElement('button');label.type='button';label.className='city-label';label.dataset.cityIndex=String(space.index);label.dataset.architecture=kind;label.textContent=space.name+(space.price?' · '+space.price+' BB':'');label.addEventListener('click',()=>{focusPlot(space.index);});labels.append(label);
  return {root,base,building,developments,label,space};
 }
@@ -133,7 +134,9 @@ function sync(state){
  for(const plot of plots){
    const s=state?.spaces[plot.space.index]||plot.space;
    plot.base.material.color.set(s.owner==null?0xc9c2a2:palette[s.owner%8]);
-   plot.developments.children.forEach((m,i)=>m.visible=s.upgrades===5?i===4:i<(s.upgrades||0));
+   plot.developments.sync(s.upgrades,performance.now(),reduced());
+   plot.label.dataset.upgrades=String(s.upgrades||0);
+   plot.label.dataset.mortgaged=String(Boolean(s.mortgaged));
  }
  const current=state?.players[state.turn],space=current&&state.spaces[current.position];
  updateHud(state,selectedIndex);
@@ -145,6 +148,7 @@ function tick(now){
  if(document.hidden)return;
  dice.update(now);
  environment?.update(now,reduced());
+ for(const plot of plots)plot.developments.update(now,reduced());
  if(walk&&now>=walk.start){
    dice.hide();
    const a=actors.get(walk.id),t=Math.min(1,(now-walk.start)/walk.duration),p=sampleRoute(walk.points,t);
