@@ -77,7 +77,7 @@
   function shuffled(items) {
     const copy = JSON.parse(JSON.stringify(items));
     for (let index = copy.length - 1; index > 0; index -= 1) {
-      const swap = Math.floor(Math.random() * (index + 1));
+      const swap = Math.floor(Game.random() * (index + 1));
       const temp = copy[index];
       copy[index] = copy[swap];
       copy[swap] = temp;
