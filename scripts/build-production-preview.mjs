@@ -20,6 +20,14 @@ await mkdir(outputRoot, { recursive: true });
 // menu/lobby preview. The DTFSeeds public-suite workflow publishes everything
 // in dist/weedopolis to https://dtfseeds.com/games/weedopolis/.
 await cp(sourceRoot, outputRoot, { recursive: true });
+// Package a pinned local Three.js distribution; no runtime CDN dependency.
+const threeRoot='node_modules/three';
+const vendor=join(outputRoot,'vendor/three');
+await mkdir(vendor,{recursive:true});
+for(const name of ['three.module.js','three.core.js']) await cp(join(threeRoot,'build',name),join(vendor,name));
+const orbit=await readFile(join(threeRoot,'examples/jsm/controls/OrbitControls.js'),'utf8');
+await writeFile(join(vendor,'OrbitControls.js'),orbit.replace(/from ['"]three['"]/g,"from './three.module.js'"));
+await cp(join(threeRoot,'LICENSE'),join(vendor,'LICENSE'));
 
 async function reconstructWebp({ chunkRoot, expectedChunks, output, label, minBytes, expectedSha256 = null }) {
   const chunks = (await readdir(chunkRoot))
