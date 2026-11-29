@@ -44,6 +44,9 @@ jobs:
         run: npm run validate
       - name: Validate recovered production web build
         run: npm run check:preview
+      - name: Install pinned 3D runtime
+        run: npm install --ignore-scripts --no-audit --no-fund
+
       - name: Build self-contained production preview
         run: npm run build:preview
       - name: Verify deployable Weedopolis output
