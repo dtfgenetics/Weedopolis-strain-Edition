@@ -41,6 +41,7 @@
   <link rel="stylesheet" href="master-board-overlay.css" />
   <link rel="stylesheet" href="trading.css" />
   <link rel="stylesheet" href="production-interactions.css" />
+  <link rel="stylesheet" href="city.css" />
 </head>
 <body id="top">
   <header class="game-command-bar" aria-label="Weedopolis game controls">
@@ -87,6 +88,8 @@
     <section class="play-stage" aria-labelledby="weedopolis-board-title">
       <h2 id="weedopolis-board-title" class="visually-hidden">Weedopolis game board</h2>
 
+      <button id="cityToggle" type="button" aria-pressed="false">3D City</button>
+      <section id="cityViewport" hidden aria-label="3D Strain City"><div id="cityLabels"></div><div class="city-hud"><strong id="cityLocation">Strain City</strong><button id="cityOverview" type="button">Full board</button><button id="cityFollow" type="button">Follow player</button><button id="cityExit" type="button">Exit 3D</button></div><div id="cityBalances" class="city-balances" aria-label="Player balances"></div><section class="city-action-panel" aria-label="Current gameplay actions"><div id="cityPropertyInfo"></div><div id="cityTurnActions"></div><button id="cityDetails" type="button">Property details</button></section></section>
       <div class="board-frame" data-art-status="v1-master-loaded">
         <div class="board-art-slot" role="img" aria-label="Weedopolis game board artwork"></div>
         <div id="board" class="board" aria-label="Interactive Weedopolis board"></div>
@@ -156,5 +159,6 @@
   <script src="js/weedopolis-audio.js"></script>
   <script src="js/weedopolis-mobile-turn-dock.js"></script>
   <script src="js/weedopolis-trade-ui.js"></script>
+  <script type="module" src="js/weedopolis-city.js"></script>
 </body>
 </html>

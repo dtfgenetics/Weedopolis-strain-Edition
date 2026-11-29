@@ -18,7 +18,7 @@ const server=createServer(async(req,res)=>{
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 let browser;
 try{
-  browser=await chromium.launch({headless:true});
+  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
     const page=await browser.newPage({viewport,reducedMotion:'reduce'});
     const failures=[];
@@ -34,6 +34,18 @@ try{
     assert.equal(await page.evaluate(()=>window.WeedopolisGame.state.players.length),3);
     assert.equal(await page.locator('#board .tile').count(),40);
     assert.ok(await page.locator('.turn-guidance').isVisible());
+    await page.locator('#cityToggle').click();
+    await page.locator('#cityViewport canvas').waitFor({state:'visible',timeout:15000});
+    assert.equal(await page.locator('.city-label').count(),40);
+    assert.equal(await page.locator('.city-balance').count(),3);
+    assert.equal(await page.locator('.city-label[data-city-index="1"]').textContent(),'Acapulco Gold · 60 BB');
+    assert.equal(await page.locator('#cityViewport canvas').evaluate(c=>!!c.getContext('webgl2')),true);
+    await page.locator('#cityTurnActions button').getByText('Roll Dice',{exact:true}).waitFor({state:'visible'});
+    await page.locator('#cityOverview').click();
+    await page.locator('#cityExit').click();
+    assert.equal(await page.locator('#cityViewport').isVisible(),false);
+    console.log('PASS Weedopolis WebGL viewport '+viewport.width+'x'+viewport.height);
+
     // Seed the normal engine stream before rolling to make this UI path repeatable.
     await page.evaluate(()=>{window.WeedopolisGame.state.seedState=123;});
     await page.locator('#turnPanel button').getByText('Roll Dice',{exact:true}).click();

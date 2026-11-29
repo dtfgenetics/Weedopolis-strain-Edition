@@ -55,6 +55,9 @@ jobs:
       - name: Validate playable responsive surface
         run: npm run check:preview
 
+      - name: Install pinned 3D runtime
+        run: npm install --ignore-scripts --no-audit --no-fund
+
       - name: Build production browser package
         run: npm run build:preview
 

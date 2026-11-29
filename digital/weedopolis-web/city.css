@@ -1,0 +1,24 @@
+#cityViewport[hidden]{display:none!important}
+#cityToggle{min-height:44px;margin:.5rem 0}
+#cityViewport{position:relative;overflow:hidden;width:100%;height:clamp(420px,75vh,900px);border-radius:12px;background:#c4dccc}
+#cityViewport canvas{display:block;width:100%;height:100%;touch-action:none}
+#cityLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.city-label{position:absolute;left:0;top:0;pointer-events:auto;min-height:26px;max-width:145px;padding:3px 6px;background:#102d20e8;color:#fff4d4;border:1px solid #c4a65d;border-radius:6px;font-size:10px;line-height:1.2;white-space:normal}
+.city-label[hidden]{display:none}
+.city-hud{position:absolute;top:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px;background:#102d20e8;border-radius:8px;color:white}
+.city-hud strong{flex:1 1 160px}.city-hud button{min-height:44px}
+.city-open .board-frame{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.city-open .game-shell{grid-template-columns:minmax(0,1fr) minmax(260px,310px)}
+@media(max-width:960px){.city-open .game-shell{grid-template-columns:minmax(0,1fr)}#cityViewport{height:60vh;min-height:360px}.city-label{font-size:9px;max-width:100px}}
+
+.city-label-selected{background:#f5e4ad;color:#122d20;border:2px solid #fff4c4;z-index:5;font-size:12px;font-weight:800;box-shadow:0 3px 12px #102d2066}
+.city-open #cityViewport{height:calc(100dvh - 150px);min-height:360px;max-height:none}
+
+.city-open #cityViewport{position:fixed;inset:0;z-index:1000;width:100vw;height:100dvh;min-height:0;border-radius:0}
+.city-open{overflow:hidden}
+.city-balances{position:absolute;top:88px;left:10px;right:10px;display:flex;gap:6px;overflow-x:auto;pointer-events:auto}
+.city-balance{flex:0 0 auto;padding:7px 10px;background:#102d20e8;color:#fff4d4;border:1px solid #7a947a;border-radius:8px;font-size:12px}
+.city-balance.current{border:2px solid #efd276}
+.city-action-panel{position:absolute;bottom:12px;left:12px;right:12px;margin:auto;max-width:720px;max-height:40dvh;overflow:auto;border-radius:12px;padding:12px;background:#102d20ed;color:#fff4d4;border:1px solid #c7a85c}
+.city-action-panel p{margin:5px 0;font-size:13px;line-height:1.4}.city-action-panel strong{font-size:18px}.city-action-panel button{min-height:44px;margin:3px 4px 0 0}.city-action-panel .primary{background:#f0d68a;color:#102d20}
+@media(max-width:600px){.city-hud{gap:4px;padding:5px}.city-hud strong{flex-basis:100%;font-size:12px}.city-hud button{font-size:11px;padding:5px}.city-balances{top:100px}.city-action-panel{bottom:8px;padding:8px}.city-action-panel strong{font-size:16px}}
