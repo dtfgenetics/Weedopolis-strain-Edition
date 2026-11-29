@@ -27,6 +27,7 @@ window.addEventListener('DOMContentLoaded', function () {
   let movementCleanup = null;
   let computerTimer = null;
   let soloMode;
+  let opponentCount;
 
   function makeElement(tag, className, text) {
     const element = document.createElement(tag);
@@ -76,6 +77,17 @@ window.addEventListener('DOMContentLoaded', function () {
     }
     modeLabel.appendChild(soloMode);
     names.appendChild(modeLabel);
+    const countLabel = makeElement('label','player-name-field');
+    countLabel.appendChild(makeElement('span','','Computer opponents'));
+    opponentCount = document.createElement('select');
+    for (let n=1;n<=7;n++) {
+      const option = makeElement('option','',String(n));
+      option.value = String(n);
+      opponentCount.appendChild(option);
+    }
+    countLabel.appendChild(opponentCount);
+    countLabel.hidden = true;
+    names.appendChild(countLabel);
     for (let i = 1; i <= 8; i += 1) {
       const label = makeElement('label', 'player-name-field');
       const caption = makeElement('span', '', 'Player ' + i + (i <= 2 ? ' (required)' : ' (optional)'));
@@ -91,6 +103,7 @@ window.addEventListener('DOMContentLoaded', function () {
     }
     soloMode.addEventListener('change', () => {
       const solo = soloMode.value === 'solo';
+      countLabel.hidden = !solo;
       Array.from(names.querySelectorAll('input')).forEach((input, index) => {
         input.disabled = solo && index > 0;
         input.closest('label').hidden = solo && index > 0;
@@ -100,6 +113,7 @@ window.addEventListener('DOMContentLoaded', function () {
 
   function selectSpace(spaceIndex, state) {
     selectedSpaceIndex = Number(spaceIndex);
+    movementCleanup?.();
     renderBoard(state);
     renderManage(state);
   }
@@ -297,7 +311,15 @@ window.addEventListener('DOMContentLoaded', function () {
 
     const actions = makeElement('div', 'action-row');
 
-    if (player.computer && state.phase !== 'auction' && state.phase !== 'finished') {
+    if (state.humanTrade) {
+      const offer = state.humanTrade;
+      const target = state.players[offer.targetPlayerId];
+      const give = [offer.offerSpaceIndex == null ? null : state.spaces[offer.offerSpaceIndex]?.name, offer.offerCash ? formatMoney(offer.offerCash) : null].filter(Boolean).join(' + ') || 'Nothing';
+      const receive = [offer.requestSpaceIndex == null ? null : state.spaces[offer.requestSpaceIndex]?.name, offer.requestCash ? formatMoney(offer.requestCash) : null].filter(Boolean).join(' + ') || 'Nothing';
+      turn.appendChild(makeElement('p','pending-card',player.name + ' offers ' + target.name + ': ' + give + ' in exchange for ' + receive + '.'));
+      actions.appendChild(makeButton('Accept Offer', () => Game.respondHumanTrade(true), {className:'primary'}));
+      actions.appendChild(makeButton('Decline Offer', () => Game.respondHumanTrade(false)));
+    } else if (player.computer && state.phase !== 'auction' && state.phase !== 'finished') {
       turn.appendChild(makeElement('p', 'pending-card', player.name + ' is taking a turn…'));
     } else if (state.phase === 'roll') {
       actions.appendChild(makeButton('Roll Dice', function () { Game.rollDice(); }, { className: 'primary' }));
@@ -510,10 +532,11 @@ window.addEventListener('DOMContentLoaded', function () {
     clearTimeout(computerTimer);
     computerTimer = null;
     const current = state?.players[state.turn];
-    if (!current?.computer || state.phase === 'finished' || state.phase === 'auction') return;
+    if (!current?.computer || state.humanTrade || state.phase === 'finished' || state.phase === 'auction') return;
     const delay = movementCleanup ? 1900 : 500;
     computerTimer = setTimeout(() => {
       if (Game.state !== state || !Game.currentPlayer()?.computer || state.phase === 'auction') return;
+      if (state.humanTrade || Game.queueHumanTrade?.()) return;
       Game.stepComputer();
     }, delay);
   }
@@ -541,7 +564,11 @@ window.addEventListener('DOMContentLoaded', function () {
   startButton.addEventListener('click', function () {
     const playerNames = Array.from(names.querySelectorAll('input')).map(function (input) { return input.value; });
     selectedSpaceIndex = null;
-    if (soloMode.value === 'solo') Game.newGame([playerNames[0].trim() || 'Player 1', 'Computer'], { computerSeats: [1] });
+    if (soloMode.value === 'solo') {
+      const count = Math.max(1,Math.min(7,Number(opponentCount.value)||1));
+      const computerSeats = Array.from({length:count},(_,i)=>i+1);
+      Game.newGame([playerNames[0].trim() || 'Player 1', ...computerSeats.map(i=>'Computer '+i)], {computerSeats});
+    }
     else Game.newGame(playerNames);
   });
 
