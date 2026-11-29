@@ -75,4 +75,30 @@ try{
     await page.close();
     console.log('PASS Weedopolis browser smoke '+viewport.width+'x'+viewport.height);
   }
+  // Complete a reproducible match with the shipped browser engine and UI
+  // subscribed throughout. Engine-driven actions accelerate the match; this
+  // complements, rather than replaces, the interactive smoke tests above.
+  const match=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+  const errors=[];
+  match.on('pageerror',error=>errors.push(error.message));
+  await match.goto('http://127.0.0.1:'+server.address().port+'/');
+  const result=await match.evaluate(()=>{
+    const game=window.WeedopolisGame;
+    game.newGame(['Bot A','Bot B'],{seed:1,computerSeats:[0,1]});
+    let steps=0;
+    while(game.state.phase!=='finished'&&steps<3000){
+      if(!game.stepComputer())throw Error('Unsupported browser match phase '+game.state.phase);
+      steps++;
+    }
+    return {steps,phase:game.state.phase,winner:game.activePlayers()[0]?.name,
+      active:game.activePlayers().length,tiles:document.querySelectorAll('#board .tile').length,
+      winnerText:document.querySelector('#turnPanel').textContent};
+  });
+  assert.equal(result.phase,'finished','Browser engine match must finish');
+  assert.equal(result.active,1,'Exactly one solvent winner');
+  assert.equal(result.tiles,40);
+  assert.ok(result.winnerText.includes(result.winner+' wins Weedopolis'));
+  assert.deepEqual(errors,[]);
+  await match.close();
+  console.log('PASS Weedopolis full browser-engine match: '+JSON.stringify(result));
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
