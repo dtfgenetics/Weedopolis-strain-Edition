@@ -53,12 +53,44 @@ function updateHud(state,index){
  for(const p of state?.players||[]){
  const item=document.createElement('span');item.className='city-balance'+(p.id===current?.id?' current':'');item.textContent=p.name+' · '+money(p.money)+(p.bankrupt?' · Out':'');balances.append(item);
  }
- // Forward to the authoritative existing controls, including auction/trade forms.
+ // Reuse the actual game controls (not cloned controls) so auction and trade
+ // event handlers, validation, consent, and accessibility remain intact.
+ if(state?.humanTrade){
+   const offer=state.humanTrade;
+   const give=[offer.offerSpaceIndex==null?null:state.spaces[offer.offerSpaceIndex]?.name,offer.offerCash?money(offer.offerCash):null].filter(Boolean).join(' + ')||'Nothing';
+   const receive=[offer.requestSpaceIndex==null?null:state.spaces[offer.requestSpaceIndex]?.name,offer.requestCash?money(offer.requestCash):null].filter(Boolean).join(' + ')||'Nothing';
+   const message=document.createElement('p');message.textContent=current.name+' offers '+give+' for '+receive+'.';actions.append(message);
+ }
+ if(state?.phase==='auction'&&state.pending?.type==='buy'){
+   const lot=state.spaces[state.pending.spaceIndex];
+   const heading=document.createElement('strong');heading.textContent='Auction · '+lot.name+' · '+money(lot.price);actions.append(heading);
+   const fields=document.createElement('div');fields.className='city-auction-fields';
+   const inputs=[];
+   for(const p of state.players.filter(p=>!p.bankrupt)){
+     const label=document.createElement('label');label.textContent=p.name+' · '+money(p.money);
+     if(p.computer){const text=document.createElement('span');text.textContent='Automatic bid';label.append(text);}
+     else{const input=document.createElement('input');input.type='number';input.min='0';input.max=String(Math.max(0,p.money));input.step='1';input.value='0';input.inputMode='numeric';input.setAttribute('aria-label',p.name+' city auction bid');label.append(input);inputs.push([p,input]);}
+     fields.append(label);
+   }
+   actions.append(fields);
+   const submit=document.createElement('button');submit.type='button';submit.className='primary';submit.textContent='Resolve Auction';
+   const status=document.createElement('p');status.setAttribute('role','status');
+   submit.addEventListener('click',()=>{
+     if(Game.state!==state||state.phase!=='auction'||state.pending?.spaceIndex!==lot.index)return;
+     const bids={};
+     for(const [p,input] of inputs){const n=Number(input.value);if(!Number.isSafeInteger(n)||n<0||n>p.money){status.textContent='Enter a whole-number bid within each balance.';input.focus();return;}bids[p.id]=n;}
+     for(const p of state.players.filter(p=>p.computer&&!p.bankrupt))bids[p.id]=Game.computerBid(p,lot);
+     Game.auctionCurrent(bids);
+   });actions.append(submit,status);
+ }
  const original=document.querySelector('#turnPanel .action-row');
  for(const button of original?.querySelectorAll('button')||[]){
- const copy=document.createElement('button');copy.type='button';copy.textContent=button.textContent;copy.disabled=button.disabled;copy.className=button.className;copy.addEventListener('click',()=>button.click());actions.append(copy);
+   const copy=document.createElement('button');copy.type='button';copy.textContent=button.textContent;copy.disabled=button.disabled;copy.className=button.className;copy.addEventListener('click',()=>{if(button.isConnected&&!button.disabled)button.click();});actions.append(copy);
  }
- if(state?.phase==='auction'||state?.humanTrade){const more=document.createElement('button');more.type='button';more.textContent='View turn details';more.addEventListener('click',()=>{close();document.getElementById('turnSection').scrollIntoView({block:'start'});});actions.append(more);}
+ const cardList=state?.turnCards?.length?state.turnCards:state?.pending?.card?[state.pending.card]:[];
+ for(const card of cardList){const message=document.createElement('p');message.className='city-card-notice';message.textContent=card.deck+' · '+card.text;actions.prepend(message);}
+ if(state?.phase==='finished'){const winner=document.createElement('strong');winner.textContent=(Game.activePlayers()[0]?.name||'No player')+' wins Weedopolis.';actions.append(winner);}
+
 }
 function focusPlot(index){
  if(!camera)return;following=false;selectedIndex=index;
