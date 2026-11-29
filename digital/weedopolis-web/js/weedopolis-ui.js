@@ -22,6 +22,9 @@ window.addEventListener('DOMContentLoaded', function () {
   const propertyAssetChip = document.getElementById('propertyAssetChip');
 
   let selectedSpaceIndex = null;
+  let previousMovement = null;
+  let previousPositions = new Map();
+  let movementCleanup = null;
 
   function makeElement(tag, className, text) {
     const element = document.createElement(tag);
@@ -163,6 +166,7 @@ window.addEventListener('DOMContentLoaded', function () {
           .filter(function (player) { return !player.bankrupt && player.position === space.index; })
           .forEach(function (player) {
             const token = makeElement('span', 'player-token', player.token);
+            token.dataset.playerId = String(player.id);
             token.title = player.name;
             token.setAttribute('aria-label', player.name + ' token');
             tokenRow.appendChild(token);
@@ -409,6 +413,73 @@ window.addEventListener('DOMContentLoaded', function () {
     mobileRollButton.setAttribute('aria-disabled', String(!canRoll));
   }
 
+  // Animate only a newly observed, authoritative route. Never replay a saved
+  // movement or infer intermediate spaces from the final destination.
+  function animateMovement(state) {
+    const movement = state?.lastMovement;
+    const oldPosition = movement ? previousPositions.get(movement.playerId) : undefined;
+    const player = state?.players.find(p => p.id === movement?.playerId);
+    const fresh = movement && movement !== previousMovement && oldPosition === movement.from;
+    previousMovement = movement;
+    previousPositions = new Map((state?.players ?? []).map(p => [p.id, p.position]));
+    movementCleanup?.();
+    if (!fresh || !player || player.bankrupt || player.position !== movement.to ||
+        !Array.isArray(movement.path) || !movement.path.length ||
+        movement.path.length > state.spaces.length ||
+        movement.path.at(-1) !== movement.to ||
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    const tiles = new Map(Array.from(board.querySelectorAll('[data-space-index]'), tile => [Number(tile.dataset.spaceIndex), tile]));
+    const target = Array.from(board.querySelectorAll('[data-player-id]')).find(token => token.dataset.playerId === String(player.id));
+    if (!target || typeof target.animate !== 'function') return;
+    const route = [movement.from, ...movement.path].map(index => tiles.get(index));
+    if (route.some(tile => !tile)) return;
+    // The board tiles clip their children; a fixed visual proxy can cross
+    // tile boundaries without altering the actual token or board geometry.
+    const end = route.at(-1).getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    if (!targetRect.width || !targetRect.height) return;
+    const proxy = target.cloneNode(true);
+    proxy.removeAttribute('data-player-id');
+    proxy.setAttribute('aria-hidden', 'true');
+    Object.assign(proxy.style, {
+      position: 'fixed', left: targetRect.left + 'px', top: targetRect.top + 'px',
+      width: targetRect.width + 'px', height: targetRect.height + 'px',
+      margin: '0', zIndex: '1000', pointerEvents: 'none'
+    });
+    const points = route.map(tile => {
+      const rect = tile.getBoundingClientRect();
+      return { transform: 'translate(' + (rect.left + rect.width / 2 - end.left - end.width / 2) + 'px,' +
+        (rect.top + rect.height / 2 - end.top - end.height / 2) + 'px)' };
+    });
+    document.body.appendChild(proxy);
+    const priorVisibility = target.style.visibility;
+    target.style.visibility = 'hidden';
+    let animation;
+    const cleanup = () => {
+      if (movementCleanup !== cleanup) return;
+      movementCleanup = null;
+      animation?.cancel();
+      proxy.remove();
+      target.style.visibility = priorVisibility;
+      window.removeEventListener('resize', cleanup);
+      window.removeEventListener('scroll', cleanup, true);
+    };
+    movementCleanup = cleanup;
+    try {
+      animation = proxy.animate(points, {
+        duration: Math.min(1800, Math.max(180, movement.path.length * 125)),
+        easing: 'linear'
+      });
+      animation.onfinish = cleanup;
+      animation.oncancel = cleanup;
+      window.addEventListener('resize', cleanup);
+      window.addEventListener('scroll', cleanup, true);
+    } catch {
+      cleanup();
+    }
+  }
+
   function render(state) {
     setup.classList.toggle('hidden', Boolean(state));
     if (state && state.pending && Number.isInteger(state.pending.spaceIndex)) selectedSpaceIndex = state.pending.spaceIndex;
@@ -418,6 +489,7 @@ window.addEventListener('DOMContentLoaded', function () {
     renderManage(state);
     renderLog(state);
     syncTopControls(state);
+    animateMovement(state);
   }
 
   buildPlayerInputs();
