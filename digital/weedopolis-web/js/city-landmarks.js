@@ -81,5 +81,9 @@ export function decorateLandmark(THREE,root,space){
  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
  const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.85,.46),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}));
  sign.position.set(0,1.93,.77);root.add(sign);
- return {name,motif,group,update(now,active,reduced){group.rotation.y=reduced?0:now*.00035;group.position.y=2.05+(active&&!reduced?Math.sin(now*.004)*.08:0);}};
+ const neon=new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.18,roughness:.45});
+ const frame=new THREE.Group();root.add(frame);
+ for(const y of [1.68,2.18]){const m=new THREE.Mesh(new THREE.BoxGeometry(1.93,.045,.045),neon);m.position.set(0,y,.80);frame.add(m);}
+ for(const x of [-.95,.95]){const m=new THREE.Mesh(new THREE.BoxGeometry(.045,.50,.045),neon);m.position.set(x,1.93,.80);frame.add(m);}
+ return {name,motif,group,neon,update(now,active,reduced){group.rotation.y=reduced?0:now*.00035;group.position.y=2.05+(active&&!reduced?Math.sin(now*.004)*.08:0);}};
 }
