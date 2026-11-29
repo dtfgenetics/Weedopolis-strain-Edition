@@ -33,6 +33,23 @@ try{
     await page.locator('#startGameBtn').click();
     assert.equal(await page.evaluate(()=>window.WeedopolisGame.state.players.length),3);
     assert.equal(await page.locator('#board .tile').count(),40);
+    // Explicit DOM metric checks include zero and a complete property group.
+    assert.equal(await page.locator('.portfolio-stats').count(),3);
+    const metrics=()=>page.locator('.player-card').first().locator('.portfolio-stats').evaluate(el=>Object.fromEntries([...el.querySelectorAll('dt')].map(dt=>[dt.textContent,dt.nextElementSibling.textContent])));
+    assert.equal((await metrics())['Complete groups'],'0');
+    assert.equal((await metrics())['Owned spaces'],'0');
+    await page.evaluate(()=>{const g=window.WeedopolisGame;g.state.spaces[1].owner=0;g.state.spaces[3].owner=0;g.emit();});
+    assert.equal((await metrics())['Complete groups'],'1');
+    assert.equal((await metrics())['Owned spaces'],'2');
+    const holdings=page.locator('.player-card').first().locator('.portfolio-holdings');
+    await holdings.locator('summary').click();
+    const link=holdings.locator('.portfolio-deed-link').first();
+    const property=await link.textContent();await link.click();
+    assert.equal(await page.locator('.runtime-deed .deed-header strong').textContent(),property);
+    await page.evaluate(()=>{const g=window.WeedopolisGame;g.state.spaces[1].owner=null;g.state.spaces[3].owner=null;g.emit();});
+    assert.equal((await metrics())['Complete groups'],'0');
+    console.log('PASS Weedopolis player portfolio '+viewport.width+'x'+viewport.height);
+
     assert.ok(await page.locator('.turn-guidance').isVisible());
     await page.locator('#cityToggle').click();
     await page.locator('#cityViewport canvas').waitFor({state:'visible',timeout:15000});
