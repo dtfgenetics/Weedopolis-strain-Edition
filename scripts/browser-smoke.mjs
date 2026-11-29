@@ -75,6 +75,27 @@ try{
     await page.locator('.city-manage-actions button').getByText('Add Grow Tent · 50 BB',{exact:true}).click();
     assert.equal(await page.locator('.city-label[data-city-index="3"]').getAttribute('data-upgrades'),'1');
     console.log('PASS Weedopolis city property management '+viewport.width+'x'+viewport.height);
+    // Native trade: transfer an eligible property for cash, with explicit consent.
+    await page.evaluate(()=>{
+      const g=window.WeedopolisGame;
+      g.newGame(['Player 1','Player 2']);
+      g.state.spaces[1].owner=0;g.state.spaces[19].owner=1;g.emit();
+    });
+    await page.locator('#cityTradeToggle').click();
+    const desk=page.locator('#cityTradeDesk');
+    await desk.locator('select[aria-label="Player 1 property offered"]').selectOption('1');
+    await desk.locator('select[aria-label="Requested property"]').selectOption('19');
+    await desk.locator('input[aria-label="Player 1 Bud Bucks offered"]').fill('100');
+    assert.ok(await desk.locator('.trade-execute').isDisabled());
+    await desk.locator('.trade-consent input').check();
+    await desk.locator('.trade-execute').click();
+    assert.deepEqual(await page.evaluate(()=>{const s=window.WeedopolisGame.state;return [s.spaces[1].owner,s.spaces[19].owner,s.players[0].money,s.players[1].money];}),[1,0,1400,1600]);
+    await page.locator('#cityTradeToggle').click();
+    // Verify all 22 strain properties have unique thematic location names.
+    const themed=await page.evaluate(()=>window.WeedopolisGame.state.spaces.filter(s=>s.type==='property').map(s=>document.querySelector('.city-label[data-city-index="'+s.index+'"]').dataset.landmark));
+    assert.equal(themed.length,22);assert.equal(new Set(themed).size,22);
+    assert.equal(await page.locator('.city-label[data-city-index="1"]').getAttribute('data-landmark'),'Golden Hacienda');
+    console.log('PASS Weedopolis city trade and themed landmarks '+viewport.width+'x'+viewport.height);
     // Reset via the same engine entry point so the existing smoke scenario remains independent.
     await page.evaluate(()=>window.WeedopolisGame.newGame(['Player 1','Computer 1','Computer 2'],{computerSeats:[1,2]}));
     console.log('PASS Weedopolis native city auction '+viewport.width+'x'+viewport.height);
