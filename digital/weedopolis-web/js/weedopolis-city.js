@@ -7,13 +7,14 @@ import { buildCityEnvironment } from './city-environment.js';
 import { createDevelopment } from './city-development.js';
 import { decorateLandmark, landmarks } from './city-landmarks.js';
 import { createCharacter, characterNames } from './city-characters.js';
+import { createCityEffects } from './city-effects.js';
 // OrbitControls setup adapted from Bizangel/MonopolyClone CameraController.tsx.
 // Copyright (c) 2022 Luis De Ávila; see licenses/monopolyclone-MIT.txt.
 const Game=window.WeedopolisGame, DATA=window.WEEDOPOLIS_EDITION;
 const host=document.getElementById('cityViewport'),toggle=document.getElementById('cityToggle');
 const title=document.getElementById('cityLocation'),overview=document.getElementById('cityOverview');
 const follow=document.getElementById('cityFollow'),labels=document.getElementById('cityLabels');
-let scene,renderer,camera,controls,observer,dice,environment,frame=0,active=false,following=true,previousRoll=0;
+let scene,renderer,camera,controls,observer,dice,environment,effects,frame=0,active=false,following=true,previousRoll=0;
 let lastState=null,previousMovement=null,walk=null,arrival=null,selectedIndex=null,cinematicUntil=0;
 const busy=()=>active&&!reduced()&&!document.hidden&&performance.now()<cinematicUntil;
 Game.cityPresentationBusy=busy;
@@ -146,6 +147,10 @@ function focusPlot(index){
 function resetCamera(){if(!camera)return;following=false;arrival=null;selectedIndex=null;controls.target.set(0,0,0);camera.position.set(36,48,38);controls.update();}
 function sync(state){
  lastState=state;if(!active)return;
+ const events=effects.sync(state,boardPoint,performance.now(),reduced());
+ const notice=document.getElementById('cityTransaction');
+ if(events.length){notice.textContent=events.map(e=>{const p=state.players.find(p=>p.id===e.player);return e.win?p.name+' wins Weedopolis!':p.name+' '+(e.delta>0?'+':'−')+money(Math.abs(e.delta));}).join(' · ');notice.dataset.expires=String(performance.now()+3500);}
+
  const movement=state?.lastMovement;
  const roll=state?.rollSequence||0;
  if(roll!==previousRoll&&state?.lastDiceTotal){const pos=movement?.from??state.players[state.turn].position;dice.roll(state.dice,boardPoint(pos),reduced());if(!reduced())cinematicUntil=performance.now()+700;}
@@ -176,7 +181,8 @@ function resize(){if(!renderer)return;const w=host.clientWidth,h=host.clientHeig
 function tick(now){
  if(!active)return;frame=requestAnimationFrame(tick);
  if(document.hidden)return;
- refreshLock();dice.update(now);
+ refreshLock();dice.update(now);effects.update(now);
+ const notice=document.getElementById('cityTransaction');if(Number(notice.dataset.expires||0)<now&&notice.textContent)notice.textContent='';
  environment?.update(now,reduced());
  for(const plot of plots){plot.developments.update(now,reduced());plot.landmark.update(now,plot.space.index===selectedIndex,reduced());}
  if(walk&&now>=walk.start){
@@ -202,7 +208,7 @@ function open(){
  if(!renderer){
    renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;
    renderer.domElement.setAttribute('aria-label','Interactive 3D Strain City');host.prepend(renderer.domElement);
-   scene=new THREE.Scene();dice=makeDice(THREE,scene);scene.background=new THREE.Color(0xc4dccc);
+   scene=new THREE.Scene();dice=makeDice(THREE,scene);effects=createCityEffects(THREE,scene);scene.background=new THREE.Color(0xc4dccc);
    camera=new THREE.PerspectiveCamera(45,1,.1,180);
    controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=5;controls.maxDistance=90;controls.maxPolarAngle=Math.PI*.47;controls.screenSpacePanning=false;controls.addEventListener('start',()=>{arrival=null;following=false;if(!walk)finishCinematic();});
    scene.add(new THREE.HemisphereLight(0xfff5db,0x3e6351,2.1));
@@ -215,7 +221,7 @@ function open(){
  }
  host.hidden=false;document.body.classList.add('city-open');active=true;toggle.textContent='Exit 3D';toggle.setAttribute('aria-pressed','true');resetCamera();previousMovement=lastState?.lastMovement;previousRoll=Game.state?.rollSequence||0;sync(Game.state);resize();frame=requestAnimationFrame(tick);
 }
-function close(){active=false;finishCinematic();cancelAnimationFrame(frame);walk=null;arrival=null;dice?.hide();host.hidden=true;document.body.classList.remove('city-open');toggle.textContent='3D City';toggle.setAttribute('aria-pressed','false');}
+function close(){active=false;finishCinematic();cancelAnimationFrame(frame);walk=null;arrival=null;dice?.hide();effects?.clear();document.getElementById('cityTransaction').textContent='';host.hidden=true;document.body.classList.remove('city-open');toggle.textContent='3D City';toggle.setAttribute('aria-pressed','false');}
 toggle.addEventListener('click',()=>{if(active){close();return;}try{open();}catch(error){close();title.textContent='3D is unavailable on this device';toggle.textContent='3D unavailable';toggle.disabled=true;console.warn('3D renderer unavailable',error);}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){finishCinematic();walk=null;arrival=null;dice?.hide();}else if(active)sync(Game.state);});
 document.getElementById('cityExit').addEventListener('click',close);
