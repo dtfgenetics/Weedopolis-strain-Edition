@@ -59,6 +59,8 @@
     state: null,
     listeners: [],
 
+    random() { return this.state ? nextRandom(this.state) : Math.random(); },
+
     onChange(fn) {
       this.listeners.push(fn);
     },
