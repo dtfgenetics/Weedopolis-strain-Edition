@@ -40,6 +40,7 @@
   Game.computerTradeOffer = function (humanTargets = false) {
     const player = this.currentPlayer();
     if (!player?.computer || player.bankrupt || this.state.phase !== 'end' || player.money < 0) return null;
+    const reserve = this.computerProfile().tradeReserve;
     const own = this.state.spaces.filter(s => s.owner === player.id && this.tradeEligibility(s.index,player.id).ok && !completesGroup(s,player.id));
     for (const target of this.activePlayers()) {
       if (Boolean(target.computer) === humanTargets || target.id === player.id || target.money < 0) continue;
@@ -48,12 +49,12 @@
         const offered = own.find(s => completesGroup(s,target.id) && s.colorGroup !== requested.colorGroup);
         if (offered) {
           const delta = requested.price - offered.price;
-          if (player.money - Math.max(0,delta) >= 350 && target.money - Math.max(0,-delta) >= 350) {
+          if (player.money - Math.max(0,delta) >= reserve && target.money - Math.max(0,-delta) >= reserve) {
             return { targetPlayerId:target.id, offerSpaceIndex:offered.index, requestSpaceIndex:requested.index, offerCash:Math.max(0,delta), requestCash:Math.max(0,-delta) };
           }
         }
         const premium = Math.ceil(requested.price * 2.5);
-        if (player.money - premium >= 350) return { targetPlayerId:target.id, requestSpaceIndex:requested.index, offerCash:premium, requestCash:0 };
+        if (player.money - premium >= reserve) return { targetPlayerId:target.id, requestSpaceIndex:requested.index, offerCash:premium, requestCash:0 };
       }
     }
     return null;
@@ -133,7 +134,7 @@
 
     // Human offers must be evaluated by the computer, not approved on its behalf.
     if (target.computer && !from.computer) {
-      const reserve = 350;
+      const reserve = this.computerProfile().tradeReserve;
       const incoming = offerCash + (offeredSpace ? offeredSpace.price * (completesGroup(offeredSpace,target.id) ? 2.5 : 1) : 0);
       const outgoing = requestCash + (requestedSpace ? requestedSpace.price * (completesGroup(requestedSpace,target.id) || completesGroup(requestedSpace,from.id) ? 2.5 : 1.25) : 0);
       if (target.money + offerCash - requestCash < reserve || incoming < outgoing || incoming <= 0) {
