@@ -99,6 +99,12 @@ try{
     // Reset via the same engine entry point so the existing smoke scenario remains independent.
     await page.evaluate(()=>window.WeedopolisGame.newGame(['Player 1','Computer 1','Computer 2'],{computerSeats:[1,2]}));
     console.log('PASS Weedopolis native city auction '+viewport.width+'x'+viewport.height);
+    for(const mode of ['sunset','night','day']){
+      await page.locator('#cityLighting').click();
+      assert.equal(await page.locator('#cityViewport').getAttribute('data-lighting'),mode);
+      assert.equal(await page.locator('#cityLighting').textContent(),'Lighting: '+mode);
+    }
+    console.log('PASS Weedopolis city lighting '+viewport.width+'x'+viewport.height);
     await page.locator('#cityOverview').click();
     await page.locator('#cityExit').click();
     assert.equal(await page.locator('#cityViewport').isVisible(),false);
