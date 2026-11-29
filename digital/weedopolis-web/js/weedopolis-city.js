@@ -3,13 +3,14 @@ import { OrbitControls } from '../vendor/three/OrbitControls.js';
 import { boardPoint, routePoints, sampleRoute } from './city-layout.js';
 import { buildLocation } from './city-buildings.js';
 import { makeDice } from './city-dice.js';
+import { buildCityEnvironment } from './city-environment.js';
 // OrbitControls setup adapted from Bizangel/MonopolyClone CameraController.tsx.
 // Copyright (c) 2022 Luis De Ávila; see licenses/monopolyclone-MIT.txt.
 const Game=window.WeedopolisGame, DATA=window.WEEDOPOLIS_EDITION;
 const host=document.getElementById('cityViewport'),toggle=document.getElementById('cityToggle');
 const title=document.getElementById('cityLocation'),overview=document.getElementById('cityOverview');
 const follow=document.getElementById('cityFollow'),labels=document.getElementById('cityLabels');
-let scene,renderer,camera,controls,observer,dice,frame=0,active=false,following=true,previousRoll=0;
+let scene,renderer,camera,controls,observer,dice,environment,frame=0,active=false,following=true,previousRoll=0;
 let lastState=null,previousMovement=null,walk=null,arrival=null,selectedIndex=null;
 const plots=[],actors=new Map(),palette=[0xe9b749,0xe45d53,0x42a1d3,0x9b69d4,0x65c889,0xf4a263,0xeeeeee,0xd472ae];
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -143,6 +144,7 @@ function tick(now){
  if(!active)return;frame=requestAnimationFrame(tick);
  if(document.hidden)return;
  dice.update(now);
+ environment?.update(now,reduced());
  if(walk&&now>=walk.start){
    dice.hide();
    const a=actors.get(walk.id),t=Math.min(1,(now-walk.start)/walk.duration),p=sampleRoute(walk.points,t);
@@ -172,6 +174,7 @@ function open(){
    scene.add(new THREE.HemisphereLight(0xfff5db,0x3e6351,2.1));
    const sun=new THREE.DirectionalLight(0xffecd0,2.4);sun.position.set(15,30,12);scene.add(sun);
    box(36,.5,36,0x395944,0,-.25,0,scene);box(28,.1,28,0x708c68,0,.02,0,scene);
+   environment=buildCityEnvironment(THREE,scene);
    for(const space of DATA.spaces)plots.push(createPlot(space));
    renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();close();toggle.textContent='3D unavailable';toggle.disabled=true;});
    observer=new ResizeObserver(resize);observer.observe(host);
