@@ -141,4 +141,28 @@ try{
     await page.close();
     console.log('PASS Weedopolis browser smoke '+viewport.width+'x'+viewport.height);
   }
+  // Test a real normal-motion roll, rather than only reduced-motion smoke.
+  const animated=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'no-preference'});
+  const animatedErrors=[];animated.on('pageerror',e=>animatedErrors.push(e.message));
+  await animated.goto('http://127.0.0.1:'+server.address().port+'/');
+  await animated.evaluate(()=>{const g=window.WeedopolisGame;g.newGame(['Player 1','Player 2'],{seed:123});g.state.seedState=123;});
+  await animated.locator('#cityToggle').click();
+  await animated.locator('#cityViewport canvas').waitFor({state:'visible'});
+  await animated.locator('#cityTurnActions button').getByText('Roll Dice',{exact:true}).click();
+  assert.equal(await animated.evaluate(()=>window.WeedopolisGame.state.rollSequence),1);
+  assert.equal(await animated.locator('#cityViewport').getAttribute('data-cinematic'),'playing');
+  assert.equal(await animated.locator('#cityTurnActions').evaluate(el=>el.inert),true);
+  await animated.waitForFunction(()=>document.querySelector('#cityViewport').dataset.cinematic==='idle',{}, {timeout:15000});
+  assert.equal(await animated.locator('#cityTurnActions').evaluate(el=>el.inert),false);
+  const phase=await animated.evaluate(()=>window.WeedopolisGame.state.phase);
+  if(phase==='action'){
+    await animated.locator('#cityTurnActions button').filter({hasText:/^Buy /}).click();
+    assert.match(await animated.locator('#cityTransaction').textContent(),/Player 1.*BB/);
+  }
+  assert.equal(await animated.evaluate(()=>window.WeedopolisGame.state.phase),'end');
+  await animated.locator('#cityTurnActions button').getByText('End Turn',{exact:true}).click();
+  assert.equal(await animated.evaluate(()=>window.WeedopolisGame.state.turn),1);
+  assert.deepEqual(animatedErrors,[]);
+  await animated.close();
+  console.log('PASS Weedopolis normal-motion cinematic turn');
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
