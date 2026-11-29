@@ -79,3 +79,6 @@ assert(ui.includes("if (!asset?.webReady) return;"),'Missing verified deed expor
 assert(ui.includes('deed-details') && ui.includes('DATA.categoryRent') && ui.includes('DATA.utilityMultipliers'),'Runtime deeds must include all ownership rule types');
 assert(html.includes('soundToggleBtn') && html.includes('js/weedopolis-audio.js'),'Audio control and runtime must ship together');
 assert(audio.includes("getItem(key)==='true'") && audio.includes('document.hidden'),'Audio must default off and suppress hidden-page cues');
+
+for (const marker of ['portfolio-stats','portfolio-holdings','portfolio-deed-link','Complete groups','Dispensaries']) assert(ui.includes(marker),'Missing portfolio feature '+marker);
+assert(interactions.includes('.portfolio-stats') && interactions.includes('.portfolio-deed-link'),'Portfolio styling missing');
