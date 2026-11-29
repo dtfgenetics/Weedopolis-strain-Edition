@@ -143,6 +143,27 @@ function run(seed, seats, difficulty = 'standard') {
   assert.equal(game.state.difficulty,'standard');
 }
 
+// Movement cards survive replacement of the pending purchase action.
+{
+  const storage=new Map();
+  const window={localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)}};
+  const context=vm.createContext({window,console});
+  sources.forEach((source,index)=>vm.runInContext(source,context,{filename:scripts[index]}));
+  const game=window.WeedopolisGame;
+  game.newGame(['A','B'],{seed:1});
+  const card=game.state.decks.highChance.find(c=>c.approvedNumber===15);
+  game.state.decks.highChance=game.state.decks.highChance.filter(c=>c!==card);
+  game.state.decks.highChance.unshift(card);
+  game.drawCard('highChance');
+  assert.equal(game.state.pending.type,'buy');
+  assert.equal(game.state.turnCards[0].approvedNumber,15);
+  game.buyCurrent();
+  assert.equal(game.state.turnCards.length,1);
+  game.save();game.state=null;assert.equal(game.load(),true);
+  assert.equal(game.state.turnCards[0].approvedNumber,15);
+  game.nextTurn();assert.equal(game.state.turnCards.length,0);
+}
+
 const results = [];
 for (const seats of [2,4]) {
   for (let seed=1;seed<=50;seed++) results.push(run(seed,seats));

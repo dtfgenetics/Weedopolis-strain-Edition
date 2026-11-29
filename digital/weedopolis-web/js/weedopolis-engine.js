@@ -107,6 +107,7 @@
         dice: [0, 0],
         lastDiceTotal: 0,
         lastMovement: null,
+        turnCards: [],
         doubles: false,
         pending: null,
         decks,
@@ -166,6 +167,7 @@
     nextTurn() {
       if (this.state.humanTrade) return;
       this.state.humanTradeAttempted = false;
+      this.state.turnCards = [];
       if (this.activePlayers().length <= 1) {
         this.state.phase = 'finished';
         this.log(`${this.activePlayers()[0]?.name || 'No player'} wins Weedopolis.`);
@@ -432,6 +434,8 @@
       const card = this.state.decks[deckKey].shift();
       this.state.discard[deckKey].push(card);
       this.state.pending = { type: 'card', card };
+      if (!Array.isArray(this.state.turnCards)) this.state.turnCards = [];
+      this.state.turnCards.push(deepClone(card));
       this.log(`${this.currentPlayer().name} drew ${card.deck}: ${card.text}`);
       this.applyCard(card);
     },

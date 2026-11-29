@@ -335,11 +335,13 @@ window.addEventListener('DOMContentLoaded', function () {
       turn.appendChild(makeElement('p', '', 'Last roll: ' + state.dice[0] + ' + ' + state.dice[1] + ' = ' + state.lastDiceTotal + (state.doubles ? ' (doubles)' : '')));
     }
 
-    if (state.pending && state.pending.card) {
-      const drawnCard = state.pending.card;
+    const revealedCards = Array.isArray(state.turnCards) && state.turnCards.length ? state.turnCards : state.pending?.card ? [state.pending.card] : [];
+    for (const drawnCard of revealedCards) {
       const deckCard = makeElement('article', 'pending-card deck-card');
       const deckSlug = String(drawnCard.deck || 'card').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       deckCard.dataset.deck = deckSlug;
+      deckCard.dataset.cardNumber = String(drawnCard.approvedNumber ?? drawnCard.id);
+      deckCard.appendChild(makeElement('span','deck-reveal-label','Card drawn this turn'));
       deckCard.setAttribute('aria-label', drawnCard.deck + ' card: ' + drawnCard.text);
 
       const deckHeader = makeElement('header', 'deck-card-header');
@@ -349,6 +351,14 @@ window.addEventListener('DOMContentLoaded', function () {
       }
       deckCard.appendChild(deckHeader);
       deckCard.appendChild(makeElement('p', 'deck-card-copy', drawnCard.text));
+      if (drawnCard.webReady && drawnCard.webImage) {
+        const image=new Image();
+        image.alt=drawnCard.deck+' #'+drawnCard.approvedNumber+' artwork';
+        image.className='deck-original-art';
+        image.addEventListener('error',()=>image.remove(),{once:true});
+        image.src=drawnCard.webImage;
+        deckCard.appendChild(image);
+      }
       turn.appendChild(deckCard);
     }
 
