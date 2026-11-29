@@ -20,10 +20,18 @@
     return JSON.parse(JSON.stringify(value));
   }
 
-  function shuffle(items) {
+  // Optional saved PRNG stream for reproducible matches; ordinary games
+  // continue using the browser's random source.
+  function nextRandom(stream) {
+    if (stream.seedState == null) return Math.random();
+    stream.seedState = (Math.imul(stream.seedState, 1664525) + 1013904223) >>> 0;
+    return stream.seedState / 4294967296;
+  }
+
+  function shuffle(items, random = Math.random) {
     const copy = items.slice();
     for (let i = copy.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(random() * (i + 1));
       [copy[i], copy[j]] = [copy[j], copy[i]];
     }
     return copy;
@@ -71,7 +79,13 @@
       const cleanNames = names.map((n) => n.trim()).filter(Boolean).slice(0, 8);
       while (cleanNames.length < 2) cleanNames.push(`Player ${cleanNames.length + 1}`);
       const computerSeats = new Set(Array.isArray(options.computerSeats) ? options.computerSeats : []);
+      const stream = { seedState: Number.isInteger(options.seed) ? options.seed >>> 0 : null };
+      const decks = {
+        highChance: shuffle(DATA.decks.highChance, () => nextRandom(stream)),
+        communityStash: shuffle(DATA.decks.communityStash, () => nextRandom(stream))
+      };
       this.state = {
+        seedState: stream.seedState,
         createdAt: new Date().toISOString(),
         players: cleanNames.map((name, index) => ({ ...makePlayer(name, index), computer: computerSeats.has(index) })),
         spaces: deepClone(DATA.spaces),
@@ -82,10 +96,7 @@
         lastMovement: null,
         doubles: false,
         pending: null,
-        decks: {
-          highChance: shuffle(DATA.decks.highChance),
-          communityStash: shuffle(DATA.decks.communityStash)
-        },
+        decks,
         discard: { highChance: [], communityStash: [] },
         bank: { freeParkingPool: 0 },
         log: []
@@ -159,8 +170,8 @@
     rollDice() {
       if (this.state.phase !== 'roll') return;
       const player = this.currentPlayer();
-      const d1 = Math.floor(Math.random() * 6) + 1;
-      const d2 = Math.floor(Math.random() * 6) + 1;
+      const d1 = Math.floor(nextRandom(this.state) * 6) + 1;
+      const d2 = Math.floor(nextRandom(this.state) * 6) + 1;
       const total = d1 + d2;
       this.state.dice = [d1, d2];
       this.state.lastDiceTotal = total;
@@ -398,7 +409,7 @@
 
     drawCard(deckKey) {
       if (this.state.decks[deckKey].length === 0) {
-        this.state.decks[deckKey] = shuffle(this.state.discard[deckKey]);
+        this.state.decks[deckKey] = shuffle(this.state.discard[deckKey], () => nextRandom(this.state));
         this.state.discard[deckKey] = [];
       }
       const card = this.state.decks[deckKey].shift();
