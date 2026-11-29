@@ -245,3 +245,7 @@ button,.mobile-game-dock a,.mobile-game-dock button{min-height:44px}
 .deed-details dt,.deed-details dd { padding:5px 3px;border-bottom:1px solid #cbbd9b; }
 .deed-details dd { margin:0;text-align:right;font-weight:750; }
 .deed-status { padding:8px 10px;margin:0;background:#e6d9b9;font-size:.8rem;font-weight:700; }
+
+.session-guide,.turn-guidance{border:1px solid #a68b59;border-radius:10px;padding:.65rem .8rem;margin:.65rem 0;color:#233b2b;background:#f6edd6;line-height:1.45}
+.session-guide summary,.turn-guidance summary{cursor:pointer;min-height:44px;display:list-item;padding:.55rem 0;font-weight:800}
+.session-guide li{margin-block:.4rem}.turn-guidance p{margin:.25rem 0;font-size:.86rem}
