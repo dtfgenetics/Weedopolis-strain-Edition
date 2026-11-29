@@ -32,3 +32,5 @@
 .city-landmark-name{display:block;color:#f0d68a;font-size:12px;letter-spacing:.035em;margin-top:2px}.city-label-selected{box-shadow:0 0 0 2px #8ac17b,0 4px 16px #102d2088}
 
 #cityViewport[data-cinematic=playing] .city-action-panel{opacity:.72}#cityViewport[data-cinematic=playing] .city-action-panel::before{content:'Following the player…';display:block;color:#f0d68a;font-weight:700;margin-bottom:5px}
+
+.city-transaction{position:absolute;top:132px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);background:#163625ed;color:#ffe6a6;border:1px solid #c7a85c;border-radius:10px;padding:9px 14px;text-align:center;font-weight:700;pointer-events:none;z-index:10}.city-transaction:empty{display:none}@media(max-width:600px){.city-transaction{top:146px;font-size:12px}}
