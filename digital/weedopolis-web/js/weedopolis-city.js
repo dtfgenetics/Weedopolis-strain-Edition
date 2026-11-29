@@ -8,13 +8,14 @@ import { createDevelopment } from './city-development.js';
 import { decorateLandmark, landmarks } from './city-landmarks.js';
 import { createCharacter, characterNames } from './city-characters.js';
 import { createCityEffects } from './city-effects.js';
+import { createCityLighting, cityLightingModes } from './city-lighting.js';
 // OrbitControls setup adapted from Bizangel/MonopolyClone CameraController.tsx.
 // Copyright (c) 2022 Luis De Ávila; see licenses/monopolyclone-MIT.txt.
 const Game=window.WeedopolisGame, DATA=window.WEEDOPOLIS_EDITION;
 const host=document.getElementById('cityViewport'),toggle=document.getElementById('cityToggle');
 const title=document.getElementById('cityLocation'),overview=document.getElementById('cityOverview');
 const follow=document.getElementById('cityFollow'),labels=document.getElementById('cityLabels');
-let scene,renderer,camera,controls,observer,dice,environment,effects,frame=0,active=false,following=true,previousRoll=0;
+let scene,renderer,camera,controls,observer,dice,environment,effects,lighting,frame=0,active=false,following=true,previousRoll=0;
 let lastState=null,previousMovement=null,walk=null,arrival=null,selectedIndex=null,cinematicUntil=0;
 const busy=()=>active&&!reduced()&&!document.hidden&&performance.now()<cinematicUntil;
 Game.cityPresentationBusy=busy;
@@ -35,7 +36,7 @@ function createPlot(space){
  const building=new THREE.Group();building.position.copy(inward.multiplyScalar(.72));root.add(building);
  building.rotation.y=Math.atan2(-inward.x,-inward.z);
  const kind=buildLocation(THREE,building,space);
- const landmark=decorateLandmark(THREE,building,space);
+ const landmark=decorateLandmark(THREE,building,space);lighting.register(landmark.neon);
  const developments=createDevelopment(THREE,root);
  developments.sync(0,0,true);
  const label=document.createElement('button');label.type='button';label.className='city-label';label.dataset.cityIndex=String(space.index);label.dataset.architecture=kind;label.dataset.landmark=landmark.name;label.dataset.motif=landmark.motif;label.textContent=space.name+(space.price?' · '+space.price+' BB':'');label.addEventListener('click',()=>{focusPlot(space.index);});labels.append(label);
@@ -211,19 +212,19 @@ function open(){
    scene=new THREE.Scene();dice=makeDice(THREE,scene);effects=createCityEffects(THREE,scene);scene.background=new THREE.Color(0xc4dccc);
    camera=new THREE.PerspectiveCamera(45,1,.1,180);
    controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=5;controls.maxDistance=90;controls.maxPolarAngle=Math.PI*.47;controls.screenSpacePanning=false;controls.addEventListener('start',()=>{arrival=null;following=false;if(!walk)finishCinematic();});
-   scene.add(new THREE.HemisphereLight(0xfff5db,0x3e6351,2.1));
-   const sun=new THREE.DirectionalLight(0xffecd0,2.4);sun.position.set(15,30,12);scene.add(sun);
+   lighting=createCityLighting(THREE,scene,renderer);
    box(36,.5,36,0x395944,0,-.25,0,scene);box(28,.1,28,0x708c68,0,.02,0,scene);
    environment=buildCityEnvironment(THREE,scene);
    for(const space of DATA.spaces)plots.push(createPlot(space));
    renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();close();toggle.textContent='3D unavailable';toggle.disabled=true;});
    observer=new ResizeObserver(resize);observer.observe(host);
  }
- host.hidden=false;document.body.classList.add('city-open');active=true;toggle.textContent='Exit 3D';toggle.setAttribute('aria-pressed','true');resetCamera();previousMovement=lastState?.lastMovement;previousRoll=Game.state?.rollSequence||0;sync(Game.state);resize();frame=requestAnimationFrame(tick);
+ host.hidden=false;host.dataset.lighting=lighting.mode;document.body.classList.add('city-open');active=true;toggle.textContent='Exit 3D';toggle.setAttribute('aria-pressed','true');resetCamera();previousMovement=lastState?.lastMovement;previousRoll=Game.state?.rollSequence||0;sync(Game.state);resize();frame=requestAnimationFrame(tick);
 }
 function close(){active=false;finishCinematic();cancelAnimationFrame(frame);walk=null;arrival=null;dice?.hide();effects?.clear();document.getElementById('cityTransaction').textContent='';host.hidden=true;document.body.classList.remove('city-open');toggle.textContent='3D City';toggle.setAttribute('aria-pressed','false');}
 toggle.addEventListener('click',()=>{if(active){close();return;}try{open();}catch(error){close();title.textContent='3D is unavailable on this device';toggle.textContent='3D unavailable';toggle.disabled=true;console.warn('3D renderer unavailable',error);}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){finishCinematic();walk=null;arrival=null;dice?.hide();}else if(active)sync(Game.state);});
+document.getElementById('cityLighting').addEventListener('click',()=>{if(!lighting)return;const next=cityLightingModes[(cityLightingModes.indexOf(lighting.mode)+1)%cityLightingModes.length];lighting.apply(next);host.dataset.lighting=next;document.getElementById('cityLighting').textContent='Lighting: '+next;});
 document.getElementById('cityExit').addEventListener('click',close);
 document.getElementById('cityDetails').addEventListener('click',()=>{const details=document.querySelector('.city-deed');if(details)details.open=!details.open;});
 overview.addEventListener('click',()=>{resetCamera();updateHud(lastState);});follow.addEventListener('click',()=>{const p=Game.state?.players[Game.state.turn];if(p){focusPlot(p.position);following=true;}});
