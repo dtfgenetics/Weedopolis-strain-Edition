@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const scripts = ['weedopolis-edition.js','weedopolis-master-overrides.js','weedopolis-engine.js','weedopolis-solvency.js','weedopolis-trading.js','weedopolis-approved-decks.js'];
 const sources = scripts.map(name => fs.readFileSync('digital/weedopolis-web/js/'+name,'utf8'));
 
-function run(seed, seats) {
+function run(seed, seats, difficulty = 'standard') {
   const storage = new Map();
   const window = { localStorage: {
     getItem: key => storage.get(key) ?? null,
@@ -15,7 +15,7 @@ function run(seed, seats) {
   const context = vm.createContext({window,console});
   sources.forEach((source,index) => vm.runInContext(source,context,{filename:scripts[index]}));
   const game = window.WeedopolisGame;
-  game.newGame(Array.from({length:seats},(_,i)=>'Bot '+i),{seed,computerSeats:Array.from({length:seats},(_,i)=>i)});
+  game.newGame(Array.from({length:seats},(_,i)=>'Bot '+i),{seed,difficulty,computerSeats:Array.from({length:seats},(_,i)=>i)});
   const cap = 3000;
   let steps = 0;
   let turns = 0;
@@ -42,7 +42,7 @@ function run(seed, seats) {
   const finished = state.phase === 'finished';
   const active = game.activePlayers();
   if (finished) assert.ok(active.length <= 1, 'Invalid winner count');
-  return {seed,seats,steps,turns,trades,finished,winner:finished ? active[0]?.id ?? null : null,balances:state.players.map(p=>p.money),randomState:state.seedState};
+  return {seed,seats,difficulty,steps,turns,trades,finished,winner:finished ? active[0]?.id ?? null : null,balances:state.players.map(p=>p.money),randomState:state.seedState};
 }
 
 // Exercise the same production scripts with mixed human/computer seats.
@@ -111,10 +111,46 @@ function run(seed, seats) {
   assert.equal(game.state.players.filter(p=>p.computer).length,7);
 }
 
+// Verify meaningful strategy differences and backwards-compatible saves.
+{
+  const storage=new Map();
+  const window={localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)}};
+  const context=vm.createContext({window,console});
+  sources.forEach((source,index)=>vm.runInContext(source,context,{filename:scripts[index]}));
+  const game=window.WeedopolisGame;
+  const bids=[];
+  for (const difficulty of ['relaxed','standard','expert']) {
+    game.newGame(['A','B'],{seed:1,difficulty,computerSeats:[0,1]});
+    const space=game.state.spaces.find(s=>s.type==='property');
+    const player=game.state.players[0];
+    player.money=space.price+200;
+    bids.push(game.computerBid(player,space));
+    game.save();
+    game.state=null;
+    assert.equal(game.load(),true);
+    assert.equal(game.state.difficulty,difficulty);
+    game.rollDice();
+    assert.equal(game.state.rollSequence,1);
+  }
+  assert.ok(bids[0]<bids[1],'Relaxed strategy preserves more purchase cash');
+  assert.ok(bids[2]>=bids[1],'Expert strategy can commit more capital');
+  game.newGame(['A','B'],{difficulty:'unknown'});
+  assert.equal(game.state.difficulty,'standard');
+  delete game.state.difficulty;
+  game.save();
+  game.state=null;
+  assert.equal(game.load(),true);
+  assert.equal(game.state.difficulty,'standard');
+}
+
 const results = [];
 for (const seats of [2,4]) {
   for (let seed=1;seed<=50;seed++) results.push(run(seed,seats));
 }
 assert.deepEqual(run(1,2),results[0], 'Identical seed must reproduce the same match');
 console.log(JSON.stringify({matches:results.length,finished:results.filter(r=>r.finished).length,capped:results.filter(r=>!r.finished).length,results},null,2));
+// Additional strategy samples are reported separately from the 100-match baseline.
+const variants=[];
+for (const difficulty of ['relaxed','expert']) for (const seats of [2,4,8]) for(let seed=1;seed<=5;seed++) variants.push(run(seed,seats,difficulty));
+console.log(JSON.stringify({strategySamples:variants.length,finished:variants.filter(r=>r.finished).length,capped:variants.filter(r=>!r.finished).length,variants},null,2));
 // Turn-cap outcomes are diagnostic rather than fabricated victories.
