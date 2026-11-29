@@ -5,6 +5,7 @@ import { buildLocation } from './city-buildings.js';
 import { makeDice } from './city-dice.js';
 import { buildCityEnvironment } from './city-environment.js';
 import { createDevelopment } from './city-development.js';
+import { decorateLandmark, landmarks } from './city-landmarks.js';
 // OrbitControls setup adapted from Bizangel/MonopolyClone CameraController.tsx.
 // Copyright (c) 2022 Luis De Ávila; see licenses/monopolyclone-MIT.txt.
 const Game=window.WeedopolisGame, DATA=window.WEEDOPOLIS_EDITION;
@@ -38,10 +39,11 @@ function createPlot(space){
  const building=new THREE.Group();building.position.copy(inward.multiplyScalar(.72));root.add(building);
  building.rotation.y=Math.atan2(-inward.x,-inward.z);
  const kind=buildLocation(THREE,building,space);
+ const landmark=decorateLandmark(THREE,building,space);
  const developments=createDevelopment(THREE,root);
  developments.sync(0,0,true);
- const label=document.createElement('button');label.type='button';label.className='city-label';label.dataset.cityIndex=String(space.index);label.dataset.architecture=kind;label.textContent=space.name+(space.price?' · '+space.price+' BB':'');label.addEventListener('click',()=>{focusPlot(space.index);});labels.append(label);
- return {root,base,building,developments,label,space};
+ const label=document.createElement('button');label.type='button';label.className='city-label';label.dataset.cityIndex=String(space.index);label.dataset.architecture=kind;label.dataset.landmark=landmark.name;label.dataset.motif=landmark.motif;label.textContent=space.name+(space.price?' · '+space.price+' BB':'');label.addEventListener('click',()=>{focusPlot(space.index);});labels.append(label);
+ return {root,base,building,developments,label,space,landmark};
 }
 const money=n=>Number(n).toLocaleString('en-US')+' BB';
 function updateHud(state,index){
@@ -49,6 +51,7 @@ function updateHud(state,index){
  const panel=document.getElementById('cityPropertyInfo'),balances=document.getElementById('cityBalances'),actions=document.getElementById('cityTurnActions');
  panel.replaceChildren();balances.replaceChildren();actions.replaceChildren();
  const heading=document.createElement('strong');heading.textContent=space.name;panel.append(heading);
+ const landmarkName=document.createElement('small');landmarkName.className='city-landmark-name';landmarkName.textContent=landmarks[space.name]?.[0]||space.name;panel.append(landmarkName);
  const info=document.createElement('p');
  info.textContent=space.price?('Price '+money(space.price)+' · '+(space.type==='property'?'Base rent '+money(space.rent[0])+' · Upgrade '+money(space.upgradeCost):space.type==='category'?'Premium Line':'Utility')+' · '+(space.owner==null?'Available':state?.players.find(p=>p.id===space.owner)?.name||'Owned')+(space.mortgaged?' · Mortgaged':'')):space.notes;
  panel.append(info);
@@ -180,7 +183,7 @@ function tick(now){
  if(document.hidden)return;
  dice.update(now);
  environment?.update(now,reduced());
- for(const plot of plots)plot.developments.update(now,reduced());
+ for(const plot of plots){plot.developments.update(now,reduced());plot.landmark.update(now,plot.space.index===selectedIndex,reduced());}
  if(walk&&now>=walk.start){
    dice.hide();
    const a=actors.get(walk.id),t=Math.min(1,(now-walk.start)/walk.duration),p=sampleRoute(walk.points,t);
