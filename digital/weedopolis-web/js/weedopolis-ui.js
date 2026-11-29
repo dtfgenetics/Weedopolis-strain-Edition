@@ -22,6 +22,9 @@ window.addEventListener('DOMContentLoaded', function () {
   const propertyAssetChip = document.getElementById('propertyAssetChip');
 
   let selectedSpaceIndex = null;
+  let previousMovement = null;
+  let previousPositions = new Map();
+  let movementAnimation = null;
 
   function makeElement(tag, className, text) {
     const element = document.createElement(tag);
@@ -163,6 +166,7 @@ window.addEventListener('DOMContentLoaded', function () {
           .filter(function (player) { return !player.bankrupt && player.position === space.index; })
           .forEach(function (player) {
             const token = makeElement('span', 'player-token', player.token);
+            token.dataset.playerId = String(player.id);
             token.title = player.name;
             token.setAttribute('aria-label', player.name + ' token');
             tokenRow.appendChild(token);
@@ -409,6 +413,40 @@ window.addEventListener('DOMContentLoaded', function () {
     mobileRollButton.setAttribute('aria-disabled', String(!canRoll));
   }
 
+  // Animate only a newly observed, authoritative route. Never replay a saved
+  // movement or infer intermediate spaces from the final destination.
+  function animateMovement(state) {
+    const movement = state?.lastMovement;
+    const oldPosition = movement ? previousPositions.get(movement.playerId) : undefined;
+    const player = state?.players.find(p => p.id === movement?.playerId);
+    const fresh = movement && movement !== previousMovement && oldPosition === movement.from;
+    previousMovement = movement;
+    previousPositions = new Map((state?.players ?? []).map(p => [p.id, p.position]));
+    movementAnimation?.cancel();
+    movementAnimation = null;
+    if (!fresh || !player || player.bankrupt || player.position !== movement.to ||
+        !Array.isArray(movement.path) || !movement.path.length ||
+        movement.path.length > state.spaces.length ||
+        movement.path.at(-1) !== movement.to ||
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    const tiles = new Map(Array.from(board.querySelectorAll('[data-space-index]'), tile => [Number(tile.dataset.spaceIndex), tile]));
+    const target = Array.from(board.querySelectorAll('[data-player-id]')).find(token => token.dataset.playerId === String(player.id));
+    if (!target || typeof target.animate !== 'function') return;
+    const route = [movement.from, ...movement.path].map(index => tiles.get(index));
+    if (route.some(tile => !tile)) return;
+    const end = route.at(-1).getBoundingClientRect();
+    const points = route.map(tile => {
+      const rect = tile.getBoundingClientRect();
+      return { transform: 'translate(' + (rect.left + rect.width / 2 - end.left - end.width / 2) + 'px,' +
+        (rect.top + rect.height / 2 - end.top - end.height / 2) + 'px)' };
+    });
+    movementAnimation = target.animate(points, {
+      duration: Math.min(1800, Math.max(180, movement.path.length * 125)),
+      easing: 'linear'
+    });
+  }
+
   function render(state) {
     setup.classList.toggle('hidden', Boolean(state));
     if (state && state.pending && Number.isInteger(state.pending.spaceIndex)) selectedSpaceIndex = state.pending.spaceIndex;
@@ -418,6 +456,7 @@ window.addEventListener('DOMContentLoaded', function () {
     renderManage(state);
     renderLog(state);
     syncTopControls(state);
+    animateMovement(state);
   }
 
   buildPlayerInputs();
