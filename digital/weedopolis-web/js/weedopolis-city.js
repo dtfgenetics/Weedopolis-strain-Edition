@@ -5,29 +5,27 @@ import { buildLocation } from './city-buildings.js';
 import { makeDice } from './city-dice.js';
 import { buildCityEnvironment } from './city-environment.js';
 import { createDevelopment } from './city-development.js';
+import { decorateLandmark, landmarks } from './city-landmarks.js';
+import { createCharacter, characterNames } from './city-characters.js';
+import { createCityEffects } from './city-effects.js';
+import { createCityLighting, cityLightingModes } from './city-lighting.js';
 // OrbitControls setup adapted from Bizangel/MonopolyClone CameraController.tsx.
 // Copyright (c) 2022 Luis De Ávila; see licenses/monopolyclone-MIT.txt.
 const Game=window.WeedopolisGame, DATA=window.WEEDOPOLIS_EDITION;
 const host=document.getElementById('cityViewport'),toggle=document.getElementById('cityToggle');
 const title=document.getElementById('cityLocation'),overview=document.getElementById('cityOverview');
 const follow=document.getElementById('cityFollow'),labels=document.getElementById('cityLabels');
-let scene,renderer,camera,controls,observer,dice,environment,frame=0,active=false,following=true,previousRoll=0;
-let lastState=null,previousMovement=null,walk=null,arrival=null,selectedIndex=null;
+let scene,renderer,camera,controls,observer,dice,environment,effects,lighting,frame=0,active=false,following=true,previousRoll=0;
+let lastState=null,previousMovement=null,walk=null,arrival=null,selectedIndex=null,cinematicUntil=0;
+const busy=()=>active&&!reduced()&&!document.hidden&&performance.now()<cinematicUntil;
+Game.cityPresentationBusy=busy;
+function refreshLock(){const locked=busy();host.dataset.cinematic=locked?'playing':'idle';for(const id of ['cityPropertyInfo','cityTurnActions','cityTradeDesk','cityTradeToggle','cityDetails'])document.getElementById(id).inert=locked;}
+function finishCinematic(){cinematicUntil=0;refreshLock();}
 const plots=[],actors=new Map(),palette=[0xe9b749,0xe45d53,0x42a1d3,0x9b69d4,0x65c889,0xf4a263,0xeeeeee,0xd472ae];
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mesh=(geometry,color)=>new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,roughness:.7}));
 const box=(w,h,d,color,x,y,z,parent)=>{const m=mesh(new THREE.BoxGeometry(w,h,d),color);m.position.set(x,y,z);parent.add(m);return m;};
-function actor(player){
- const root=new THREE.Group(),body=new THREE.Group();root.add(body);
- box(.55,.68,.36,palette[(Number(player.id)||0)%8],0,.78,0,body);
- const head=mesh(new THREE.SphereGeometry(.25,12,8),0xe7bb91);head.position.y=1.35;body.add(head);
- const legs=[],arms=[];
- for(const side of [-1,1]){
-   const leg=new THREE.Group();leg.position.set(side*.15,.48,0);box(.22,.45,.24,0x283b42,0,-.22,0,leg);body.add(leg);legs.push(leg);
-   const arm=new THREE.Group();arm.position.set(side*.37,1,0);box(.17,.42,.18,palette[(Number(player.id)||0)%8],0,-.19,0,arm);body.add(arm);arms.push(arm);
- }
- scene.add(root);return {root,body,legs,arms};
-}
+function actor(player){return createCharacter(THREE,scene,player,palette[(Number(player.id)||0)%8]);}
 function positionActor(a,p){const pt=boardPoint(p.position);a.root.position.set(pt.x+(p.id%3-1)*.55,.23,pt.z+(Math.floor(p.id/3)-1)*.48);}
 function createPlot(space){
  const pt=boardPoint(space.index),root=new THREE.Group();root.position.set(pt.x,0,pt.z);scene.add(root);
@@ -38,10 +36,11 @@ function createPlot(space){
  const building=new THREE.Group();building.position.copy(inward.multiplyScalar(.72));root.add(building);
  building.rotation.y=Math.atan2(-inward.x,-inward.z);
  const kind=buildLocation(THREE,building,space);
+ const landmark=decorateLandmark(THREE,building,space);lighting.register(landmark.neon);
  const developments=createDevelopment(THREE,root);
  developments.sync(0,0,true);
- const label=document.createElement('button');label.type='button';label.className='city-label';label.dataset.cityIndex=String(space.index);label.dataset.architecture=kind;label.textContent=space.name+(space.price?' · '+space.price+' BB':'');label.addEventListener('click',()=>{focusPlot(space.index);});labels.append(label);
- return {root,base,building,developments,label,space};
+ const label=document.createElement('button');label.type='button';label.className='city-label';label.dataset.cityIndex=String(space.index);label.dataset.architecture=kind;label.dataset.landmark=landmark.name;label.dataset.motif=landmark.motif;label.textContent=space.name+(space.price?' · '+space.price+' BB':'');label.addEventListener('click',()=>{focusPlot(space.index);});labels.append(label);
+ return {root,base,building,developments,label,space,landmark};
 }
 const money=n=>Number(n).toLocaleString('en-US')+' BB';
 function updateHud(state,index){
@@ -49,6 +48,7 @@ function updateHud(state,index){
  const panel=document.getElementById('cityPropertyInfo'),balances=document.getElementById('cityBalances'),actions=document.getElementById('cityTurnActions');
  panel.replaceChildren();balances.replaceChildren();actions.replaceChildren();
  const heading=document.createElement('strong');heading.textContent=space.name;panel.append(heading);
+ const landmarkName=document.createElement('small');landmarkName.className='city-landmark-name';landmarkName.textContent=landmarks[space.name]?.[0]||space.name;panel.append(landmarkName);
  const info=document.createElement('p');
  info.textContent=space.price?('Price '+money(space.price)+' · '+(space.type==='property'?'Base rent '+money(space.rent[0])+' · Upgrade '+money(space.upgradeCost):space.type==='category'?'Premium Line':'Utility')+' · '+(space.owner==null?'Available':state?.players.find(p=>p.id===space.owner)?.name||'Owned')+(space.mortgaged?' · Mortgaged':'')):space.notes;
  panel.append(info);
@@ -76,7 +76,7 @@ function updateHud(state,index){
    if(space.owner===current.id){
      const group=document.createElement('div');group.className='city-manage-actions';
      const turn=state.turn,phase=state.phase;
-     const control=(label,disabled,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.addEventListener('click',()=>{if(Game.state===state&&state.turn===turn&&state.phase===phase&&!state.humanTrade&&space.owner===current.id&&!b.disabled)fn();});group.append(b);};
+     const control=(label,disabled,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.addEventListener('click',()=>{if(!busy()&&Game.state===state&&state.turn===turn&&state.phase===phase&&!state.humanTrade&&space.owner===current.id&&!b.disabled)fn();});group.append(b);};
      if(space.type==='property'&&!space.mortgaged&&space.upgrades<5)control((space.upgrades===4?'Build Dispensary':'Add Grow Tent')+' · '+money(space.upgradeCost),!Game.canUpgrade(space.index),()=>Game.upgrade(space.index));
      if(space.mortgaged)control('Redeem · '+money(Math.ceil(space.mortgageValue*1.1)),current.money<Math.ceil(space.mortgageValue*1.1),()=>Game.unmortgage(space.index));
      else control('Mortgage · '+money(space.mortgageValue),space.upgrades>0,()=>Game.mortgage(space.index));
@@ -85,7 +85,7 @@ function updateHud(state,index){
  }
 
  for(const p of state?.players||[]){
- const item=document.createElement('span');item.className='city-balance'+(p.id===current?.id?' current':'');item.textContent=p.name+' · '+money(p.money)+(p.bankrupt?' · Out':'');balances.append(item);
+ const item=document.createElement('span');item.className='city-balance'+(p.id===current?.id?' current':'');item.title=characterNames[p.id%8];item.textContent=p.name+' · '+money(p.money)+(p.bankrupt?' · Out':'');balances.append(item);
  }
  // Reuse the actual game controls (not cloned controls) so auction and trade
  // event handlers, validation, consent, and accessibility remain intact.
@@ -110,7 +110,7 @@ function updateHud(state,index){
    const submit=document.createElement('button');submit.type='button';submit.className='primary';submit.textContent='Resolve Auction';
    const status=document.createElement('p');status.setAttribute('role','status');
    submit.addEventListener('click',()=>{
-     if(Game.state!==state||state.phase!=='auction'||state.pending?.spaceIndex!==lot.index)return;
+     if(busy()||Game.state!==state||state.phase!=='auction'||state.pending?.spaceIndex!==lot.index)return;
      const bids={};
      for(const [p,input] of inputs){const n=Number(input.value);if(!Number.isSafeInteger(n)||n<0||n>p.money){status.textContent='Enter a whole-number bid within each balance.';input.focus();return;}bids[p.id]=n;}
      for(const p of state.players.filter(p=>p.computer&&!p.bankrupt))bids[p.id]=Game.computerBid(p,lot);
@@ -122,7 +122,7 @@ function updateHud(state,index){
  const action=(label,fn,disabled=false,primary=false)=>{
    const button=document.createElement('button');button.type='button';button.textContent=label;button.disabled=disabled;if(primary)button.className='primary';
    const phase=state.phase,turn=state.turn,pending=state.pending,offer=state.humanTrade;
-   button.addEventListener('click',()=>{if(Game.state===state&&state.phase===phase&&state.turn===turn&&state.pending===pending&&state.humanTrade===offer&&!button.disabled)fn();});actions.append(button);
+   button.addEventListener('click',()=>{if(!busy()&&Game.state===state&&state.phase===phase&&state.turn===turn&&state.pending===pending&&state.humanTrade===offer&&!button.disabled)fn();});actions.append(button);
  };
  if(state&&current){
    if(state.humanTrade){action('Accept Offer',()=>Game.respondHumanTrade(true),false,true);action('Decline Offer',()=>Game.respondHumanTrade(false));}
@@ -148,13 +148,17 @@ function focusPlot(index){
 function resetCamera(){if(!camera)return;following=false;arrival=null;selectedIndex=null;controls.target.set(0,0,0);camera.position.set(36,48,38);controls.update();}
 function sync(state){
  lastState=state;if(!active)return;
+ const events=effects.sync(state,boardPoint,performance.now(),reduced());
+ const notice=document.getElementById('cityTransaction');
+ if(events.length){notice.textContent=events.map(e=>{const p=state.players.find(p=>p.id===e.player);return e.win?p.name+' wins Weedopolis!':p.name+' '+(e.delta>0?'+':'−')+money(Math.abs(e.delta));}).join(' · ');notice.dataset.expires=String(performance.now()+3500);}
+
  const movement=state?.lastMovement;
  const roll=state?.rollSequence||0;
- if(roll!==previousRoll&&state?.lastDiceTotal){const pos=movement?.from??state.players[state.turn].position;dice.roll(state.dice,boardPoint(pos),reduced());}
+ if(roll!==previousRoll&&state?.lastDiceTotal){const pos=movement?.from??state.players[state.turn].position;dice.roll(state.dice,boardPoint(pos),reduced());if(!reduced())cinematicUntil=performance.now()+700;}
  previousRoll=roll;
  if(movement&&movement!==previousMovement&&actors.has(movement.playerId)&&!reduced()){
    const points=routePoints(movement);
-   if(points.length>1&&state.players.find(p=>p.id===movement.playerId)?.position===movement.to){arrival=null;selectedIndex=null;walk={id:movement.playerId,points,start:performance.now()+(dice.rolling?650:0),duration:Math.min(1700,points.length*130),destination:movement.to};following=true;}
+   if(points.length>1&&state.players.find(p=>p.id===movement.playerId)?.position===movement.to){arrival=null;selectedIndex=null;walk={id:movement.playerId,points,start:performance.now()+(dice.rolling?650:0),duration:Math.min(1700,points.length*130),destination:movement.to};cinematicUntil=walk.start+walk.duration+700;following=true;}
  }
  previousMovement=movement;
  for(const p of state?.players||[]){
@@ -171,28 +175,29 @@ function sync(state){
    plot.label.dataset.mortgaged=String(Boolean(s.mortgaged));
  }
  const current=state?.players[state.turn],space=current&&state.spaces[current.position];
- updateHud(state,selectedIndex);
+ updateHud(state,selectedIndex);refreshLock();
  title.textContent=space?current.name+' · '+space.name+(space.price?' · '+space.price+' BB':''):'Strain City · 40 locations';
 }
 function resize(){if(!renderer)return;const w=host.clientWidth,h=host.clientHeight;if(w&&h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}}
 function tick(now){
  if(!active)return;frame=requestAnimationFrame(tick);
  if(document.hidden)return;
- dice.update(now);
+ refreshLock();dice.update(now);effects.update(now);
+ const notice=document.getElementById('cityTransaction');if(Number(notice.dataset.expires||0)<now&&notice.textContent)notice.textContent='';
  environment?.update(now,reduced());
- for(const plot of plots)plot.developments.update(now,reduced());
+ for(const plot of plots){plot.developments.update(now,reduced());plot.landmark.update(now,plot.space.index===selectedIndex,reduced());}
  if(walk&&now>=walk.start){
    dice.hide();
    const a=actors.get(walk.id),t=Math.min(1,(now-walk.start)/walk.duration),p=sampleRoute(walk.points,t);
-   a.root.position.set(p.x,.23,p.z);a.root.rotation.y=p.yaw;
+   a.root.position.set(p.x,.23,p.z);a.root.rotation.y=p.yaw;a.body.position.y=Math.abs(Math.sin(now*.018))*.045;
    const gait=Math.sin(now*.018)*.55*(1-t*.25);a.legs.forEach((l,i)=>l.rotation.x=gait*(i?1:-1));a.arms.forEach((l,i)=>l.rotation.x=-gait*(i?1:-1));
    if(following){const target=new THREE.Vector3(p.x,1,p.z);const delta=target.clone().sub(controls.target).multiplyScalar(.12);controls.target.add(delta);camera.position.add(delta);}
-   if(t===1){const destination=walk.destination;a.legs.forEach(l=>l.rotation.x=0);a.arms.forEach(l=>l.rotation.x=0);walk=null;sync(lastState);if(following)focusPlot(destination);}
+   if(t===1){const destination=walk.destination;a.legs.forEach(l=>l.rotation.x=0);a.arms.forEach(l=>l.rotation.x=0);a.body.position.y=0;walk=null;sync(lastState);if(following)focusPlot(destination);else finishCinematic();}
  }
  if(arrival&&!walk){
    const t=arrival.duration===0?1:Math.min(1,(now-arrival.start)/arrival.duration),e=t*t*(3-2*t);
    camera.position.lerpVectors(arrival.from,arrival.to,e);controls.target.lerpVectors(arrival.targetFrom,arrival.targetTo,e);
-   if(t===1)arrival=null;
+   if(t===1){arrival=null;if(!walk)finishCinematic();}
  }
  for(const plot of plots){const highlight=plot.space.index===selectedIndex;plot.base.material.emissive.setHex(highlight?0x68521a:0);plot.base.material.emissiveIntensity=highlight?(reduced()?.5:.45+.2*Math.sin(now*.006)):0;plot.label.classList.toggle('city-label-selected',highlight);}
  controls.update();camera.updateMatrixWorld();
@@ -204,21 +209,22 @@ function open(){
  if(!renderer){
    renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;
    renderer.domElement.setAttribute('aria-label','Interactive 3D Strain City');host.prepend(renderer.domElement);
-   scene=new THREE.Scene();dice=makeDice(THREE,scene);scene.background=new THREE.Color(0xc4dccc);
+   scene=new THREE.Scene();dice=makeDice(THREE,scene);effects=createCityEffects(THREE,scene);scene.background=new THREE.Color(0xc4dccc);
    camera=new THREE.PerspectiveCamera(45,1,.1,180);
-   controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=5;controls.maxDistance=90;controls.maxPolarAngle=Math.PI*.47;controls.screenSpacePanning=false;controls.addEventListener('start',()=>{arrival=null;following=false;});
-   scene.add(new THREE.HemisphereLight(0xfff5db,0x3e6351,2.1));
-   const sun=new THREE.DirectionalLight(0xffecd0,2.4);sun.position.set(15,30,12);scene.add(sun);
+   controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=5;controls.maxDistance=90;controls.maxPolarAngle=Math.PI*.47;controls.screenSpacePanning=false;controls.addEventListener('start',()=>{arrival=null;following=false;if(!walk)finishCinematic();});
+   lighting=createCityLighting(THREE,scene,renderer);
    box(36,.5,36,0x395944,0,-.25,0,scene);box(28,.1,28,0x708c68,0,.02,0,scene);
    environment=buildCityEnvironment(THREE,scene);
    for(const space of DATA.spaces)plots.push(createPlot(space));
    renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();close();toggle.textContent='3D unavailable';toggle.disabled=true;});
    observer=new ResizeObserver(resize);observer.observe(host);
  }
- host.hidden=false;document.body.classList.add('city-open');active=true;toggle.textContent='Exit 3D';toggle.setAttribute('aria-pressed','true');resetCamera();previousMovement=lastState?.lastMovement;previousRoll=Game.state?.rollSequence||0;sync(Game.state);resize();frame=requestAnimationFrame(tick);
+ host.hidden=false;host.dataset.lighting=lighting.mode;document.body.classList.add('city-open');active=true;toggle.textContent='Exit 3D';toggle.setAttribute('aria-pressed','true');resetCamera();previousMovement=lastState?.lastMovement;previousRoll=Game.state?.rollSequence||0;sync(Game.state);resize();frame=requestAnimationFrame(tick);
 }
-function close(){active=false;cancelAnimationFrame(frame);walk=null;arrival=null;dice?.hide();host.hidden=true;document.body.classList.remove('city-open');toggle.textContent='3D City';toggle.setAttribute('aria-pressed','false');}
+function close(){active=false;finishCinematic();cancelAnimationFrame(frame);walk=null;arrival=null;dice?.hide();effects?.clear();document.getElementById('cityTransaction').textContent='';host.hidden=true;document.body.classList.remove('city-open');toggle.textContent='3D City';toggle.setAttribute('aria-pressed','false');}
 toggle.addEventListener('click',()=>{if(active){close();return;}try{open();}catch(error){close();title.textContent='3D is unavailable on this device';toggle.textContent='3D unavailable';toggle.disabled=true;console.warn('3D renderer unavailable',error);}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){finishCinematic();walk=null;arrival=null;dice?.hide();}else if(active)sync(Game.state);});
+document.getElementById('cityLighting').addEventListener('click',()=>{if(!lighting)return;const next=cityLightingModes[(cityLightingModes.indexOf(lighting.mode)+1)%cityLightingModes.length];lighting.apply(next);host.dataset.lighting=next;document.getElementById('cityLighting').textContent='Lighting: '+next;});
 document.getElementById('cityExit').addEventListener('click',close);
 document.getElementById('cityDetails').addEventListener('click',()=>{const details=document.querySelector('.city-deed');if(details)details.open=!details.open;});
 overview.addEventListener('click',()=>{resetCamera();updateHud(lastState);});follow.addEventListener('click',()=>{const p=Game.state?.players[Game.state.turn];if(p){focusPlot(p.position);following=true;}});

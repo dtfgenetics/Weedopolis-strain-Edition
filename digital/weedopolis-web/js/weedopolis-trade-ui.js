@@ -46,8 +46,8 @@ window.addEventListener('DOMContentLoaded', function () {
     return label;
   }
 
-  function renderTradeDesk(state) {
-    managePanel.querySelector('.trade-desk')?.remove();
+  function renderTradeDesk(state, container = managePanel) {
+    container.querySelector('.trade-desk')?.remove();
     if (!state || state.phase === 'finished') return;
 
     const current = state.players[state.turn];
@@ -65,7 +65,8 @@ window.addEventListener('DOMContentLoaded', function () {
     const copy = makeElement('div');
     copy.appendChild(makeElement('span', 'trade-kicker', 'PROPERTY TRADING'));
     const title = makeElement('h3', '', 'Trade Desk');
-    title.id = 'weedopolis-trade-title';
+    title.id = container === managePanel ? 'weedopolis-trade-title' : 'weedopolis-city-trade-title';
+    desk.setAttribute('aria-labelledby', title.id);
     copy.appendChild(title);
     copy.appendChild(makeElement('p', '', 'Swap eligible ownership spaces and Bud Bucks. Built or mortgaged groups must be cleared first.'));
     heading.appendChild(copy);
@@ -74,7 +75,7 @@ window.addEventListener('DOMContentLoaded', function () {
 
     if (!['roll', 'end'].includes(state.phase)) {
       desk.appendChild(makeElement('p', 'trade-status warning', 'Finish the current landing, purchase, or auction before opening a trade.'));
-      managePanel.appendChild(desk);
+      container.appendChild(desk);
       return;
     }
 
@@ -179,7 +180,7 @@ window.addEventListener('DOMContentLoaded', function () {
     });
 
     execute.addEventListener('click', function () {
-      if (!consentInput.checked) return;
+      if (!consentInput.checked || Game.state !== state || Game.currentPlayer()?.id !== current.id || state.humanTrade || !['roll','end'].includes(state.phase)) return;
       const target = targetPlayer();
       if (!target) {
         status.textContent = 'Choose a valid trade partner.';
@@ -202,9 +203,21 @@ window.addEventListener('DOMContentLoaded', function () {
       }
     });
 
-    managePanel.appendChild(desk);
+    container.appendChild(desk);
   }
 
-  Game.onChange(renderTradeDesk);
-  renderTradeDesk(Game.state);
+  const cityDesk=document.getElementById('cityTradeDesk');
+  function refresh(state){
+    renderTradeDesk(state);
+    if(cityDesk && !cityDesk.hidden)renderTradeDesk(state,cityDesk);
+  }
+  document.getElementById('cityTradeToggle')?.addEventListener('click',()=>{
+    if(!cityDesk)return;
+    cityDesk.hidden=!cityDesk.hidden;
+    document.getElementById('cityTradeToggle').setAttribute('aria-expanded',String(!cityDesk.hidden));
+    if(!cityDesk.hidden)renderTradeDesk(Game.state,cityDesk);
+    else cityDesk.replaceChildren();
+  });
+  Game.onChange(refresh);
+  refresh(Game.state);
 });
