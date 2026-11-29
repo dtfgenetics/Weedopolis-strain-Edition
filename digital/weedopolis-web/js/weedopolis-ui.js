@@ -129,7 +129,12 @@ window.addEventListener('DOMContentLoaded', function () {
   function selectSpace(spaceIndex, state) {
     selectedSpaceIndex = Number(spaceIndex);
     movementCleanup?.();
-    renderBoard(state);
+    // Keep the selected board element mounted so keyboard focus survives inspection.
+    board.querySelectorAll('.tile').forEach(tile=>{
+      const selected=Number(tile.dataset.spaceIndex)===selectedSpaceIndex;
+      tile.classList.toggle('selected-space',selected);
+      if(tile.getAttribute('role')==='button') tile.setAttribute('aria-pressed',String(selected));
+    });
     renderManage(state);
     if (state?.players[state.turn]?.computer) manage.querySelectorAll('button,input,select').forEach(control=>{control.disabled=true;});
   }
@@ -179,6 +184,7 @@ window.addEventListener('DOMContentLoaded', function () {
       if (isOwnable(space)) {
         tile.tabIndex = 0;
         tile.setAttribute('role', 'button');
+        tile.setAttribute('aria-pressed', String(space.index === selectedSpaceIndex));
         tile.setAttribute('aria-label', 'View ' + space.name + ' property details');
         tile.addEventListener('click', function () { selectSpace(space.index, state); });
         tile.addEventListener('keydown', function (event) {
@@ -320,6 +326,17 @@ window.addEventListener('DOMContentLoaded', function () {
     }, { className: 'primary' }));
   }
 
+  function turnGuidance(state, player) {
+    if (state.phase === 'finished') return 'The session is complete. Start a new game to play again.';
+    if (state.humanTrade) return 'Review the proposed exchange. Declining leaves ownership and balances unchanged.';
+    if (state.phase === 'auction') return 'Enter your bid in Bud Bucks, or leave it at zero to pass. Computer bids are calculated automatically.';
+    if (player.computer) return 'The computer is playing its turn automatically. Review the board and wait for your turn.';
+    if (state.phase === 'roll') return player.inJail ? 'Roll for doubles or use an available release option.' : 'Roll the dice to move. Inspect any ownership space to compare its price and rent.';
+    if (state.phase === 'action' && state.pending?.type === 'buy') return 'Buy this space at its listed price or send it to auction. Keep cash available for rent.';
+    if (state.phase === 'end') return 'Review your properties, negotiate trades or develop complete color groups, then end your turn.';
+    return 'Review the current landing and available actions.';
+  }
+
   function renderTurn(state) {
     turn.textContent = '';
     if (!state) {
@@ -332,6 +349,10 @@ window.addEventListener('DOMContentLoaded', function () {
     const summary = makeElement('p', 'turn-summary', player.token + ' ' + player.name + ' is on ' + space.name + ' with ' + formatMoney(player.money) + '.');
     summary.setAttribute('aria-live', 'polite');
     turn.appendChild(summary);
+    const guidance = makeElement('details','turn-guidance');
+    guidance.open = true;
+    guidance.append(makeElement('summary','','What to do next'),makeElement('p','',turnGuidance(state,player)));
+    turn.appendChild(guidance);
 
     if (state.lastDiceTotal) {
       turn.appendChild(makeElement('p', '', 'Last roll: ' + state.dice[0] + ' + ' + state.dice[1] + ' = ' + state.lastDiceTotal + (state.doubles ? ' (doubles)' : '')));
