@@ -55,7 +55,16 @@
     };
   }
 
+  const AI_PROFILES = Object.freeze({
+    relaxed: Object.freeze({purchaseReserve:400,upgradeReserve:650,jailReserve:700,tradeReserve:550,bidPremium:0}),
+    standard: Object.freeze({purchaseReserve:200,upgradeReserve:350,jailReserve:450,tradeReserve:350,bidPremium:0}),
+    expert: Object.freeze({purchaseReserve:125,upgradeReserve:250,jailReserve:300,tradeReserve:250,bidPremium:.35})
+  });
+  const normalizeDifficulty = value => Object.prototype.hasOwnProperty.call(AI_PROFILES,value) ? value : 'standard';
+
   const Engine = {
+    computerProfile() { return AI_PROFILES[normalizeDifficulty(this.state?.difficulty)]; },
+
     state: null,
     listeners: [],
 
@@ -88,6 +97,8 @@
       };
       this.state = {
         seedState: stream.seedState,
+        difficulty: normalizeDifficulty(options.difficulty),
+        rollSequence: 0,
         createdAt: new Date().toISOString(),
         players: cleanNames.map((name, index) => ({ ...makePlayer(name, index), computer: computerSeats.has(index) })),
         spaces: deepClone(DATA.spaces),
@@ -119,6 +130,7 @@
           return false;
         }
         this.state = envelope.state;
+        this.state.difficulty = normalizeDifficulty(this.state.difficulty);
         this.log('Saved game loaded.');
         this.save();
         this.emit();
@@ -177,6 +189,7 @@
       const d1 = Math.floor(nextRandom(this.state) * 6) + 1;
       const d2 = Math.floor(nextRandom(this.state) * 6) + 1;
       const total = d1 + d2;
+      this.state.rollSequence = (Number.isSafeInteger(this.state.rollSequence) ? this.state.rollSequence : 0) + 1;
       this.state.dice = [d1, d2];
       this.state.lastDiceTotal = total;
       this.state.doubles = d1 === d2;
@@ -552,8 +565,10 @@
     // Pure decision policy: the caller applies actions through existing rules.
     computerBid(player, space) {
       if (!player || player.bankrupt || !space || space.owner !== null || !this.isOwnable(space)) return 0;
-      const reserve = 200;
-      return Math.max(0, Math.floor(Math.min(player.money - reserve, space.price)));
+      const profile = this.computerProfile();
+      const completesGroup = space.type === 'property' && this.state.spaces.filter(s=>s.type==='property' && s.colorGroup===space.colorGroup && s.index!==space.index).every(s=>s.owner===player.id && !s.mortgaged);
+      const ceiling = space.price * (1 + (completesGroup ? profile.bidPremium : 0));
+      return Math.max(0, Math.floor(Math.min(player.money - profile.purchaseReserve, ceiling)));
     },
 
     computerDecision() {
@@ -562,7 +577,7 @@
       const player = this.currentPlayer();
       if (!player || player.bankrupt) return { type: 'end' };
       if (state.phase === 'roll') {
-        if (player.inJail && (player.jailFreeCards > 0 || player.money >= 450)) return { type: 'release' };
+        if (player.inJail && (player.jailFreeCards > 0 || player.money >= this.computerProfile().jailReserve)) return { type: 'release' };
         return { type: 'roll' };
       }
       if (state.phase === 'action' && state.pending?.type === 'buy') {
@@ -576,7 +591,7 @@
       if (state.phase === 'end') {
         const trade = this.computerTradeOffer?.();
         if (trade) return { type: 'trade', offer: trade };
-        const candidates = state.spaces.filter(s => this.canUpgrade(s.index) && player.money - s.upgradeCost >= 350);
+        const candidates = state.spaces.filter(s => this.canUpgrade(s.index) && player.money - s.upgradeCost >= this.computerProfile().upgradeReserve);
         candidates.sort((a,b) => a.upgradeCost - b.upgradeCost || a.index - b.index);
         return candidates.length ? { type: 'upgrade', index: candidates[0].index } : { type: 'end' };
       }
