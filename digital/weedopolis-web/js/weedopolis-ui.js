@@ -594,6 +594,7 @@ window.addEventListener('DOMContentLoaded', function () {
     const delay = movementCleanup ? 1900 : 500;
     computerTimer = setTimeout(() => {
       if (Game.state !== state || !Game.currentPlayer()?.computer || state.phase === 'auction') return;
+      if (Game.cityPresentationBusy?.()) { scheduleComputer(state); return; }
       if (state.humanTrade || Game.queueHumanTrade?.()) return;
       Game.stepComputer();
     }, delay);
