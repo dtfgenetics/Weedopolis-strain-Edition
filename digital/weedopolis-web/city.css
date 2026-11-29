@@ -30,3 +30,5 @@
 #cityTradeDesk[hidden]{display:none!important}#cityTradeDesk .trade-desk{background:#f5ebd4;color:#183528;margin-top:8px;padding:10px;border-radius:8px}#cityTradeDesk .trade-grid{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}#cityTradeDesk .trade-consent input{width:auto;min-width:22px;min-height:22px}#cityTradeDesk .trade-status{color:#183528}#cityTradeDesk .trade-status.warning{color:#8b321b}
 
 .city-landmark-name{display:block;color:#f0d68a;font-size:12px;letter-spacing:.035em;margin-top:2px}.city-label-selected{box-shadow:0 0 0 2px #8ac17b,0 4px 16px #102d2088}
+
+#cityViewport[data-cinematic=playing] .city-action-panel{opacity:.72}#cityViewport[data-cinematic=playing] .city-action-panel::before{content:'Following the player…';display:block;color:#f0d68a;font-weight:700;margin-bottom:5px}
