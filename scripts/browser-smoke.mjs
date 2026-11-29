@@ -57,6 +57,24 @@ try{
     await page.locator('#cityTurnActions button').getByText('Resolve Auction',{exact:true}).click();
     assert.equal(await page.evaluate(()=>window.WeedopolisGame.state.spaces[1].owner),0);
     assert.equal(await page.evaluate(()=>window.WeedopolisGame.state.players[0].money),500);
+    // Mortgage and redeem the auction property through the 3D HUD.
+    await page.locator('#cityDetails').click();
+    assert.match(await page.locator('.city-deed').innerText(),/250 BB/);
+    await page.locator('.city-manage-actions button').getByText('Mortgage · 30 BB',{exact:true}).click();
+    assert.equal(await page.evaluate(()=>window.WeedopolisGame.state.players[0].money),530);
+    assert.equal(await page.locator('.city-label[data-city-index="1"]').getAttribute('data-mortgaged'),'true');
+    await page.locator('.city-manage-actions button').getByText('Redeem · 33 BB',{exact:true}).click();
+    assert.equal(await page.evaluate(()=>window.WeedopolisGame.state.players[0].money),497);
+    // Complete the brown group using a controlled fixture, then build via UI.
+    await page.evaluate(()=>{const g=window.WeedopolisGame;g.state.spaces[3].owner=0;g.emit();});
+    await page.locator('.city-manage-actions button').getByText('Add Grow Tent · 50 BB',{exact:true}).click();
+    assert.equal(await page.evaluate(()=>window.WeedopolisGame.state.players[0].money),447);
+    assert.equal(await page.locator('.city-label[data-city-index="1"]').getAttribute('data-upgrades'),'1');
+    assert.ok(await page.locator('.city-manage-actions button').getByText('Add Grow Tent · 50 BB',{exact:true}).isDisabled());
+    await page.locator('select[aria-label="Manage owned property"]').selectOption('3');
+    await page.locator('.city-manage-actions button').getByText('Add Grow Tent · 50 BB',{exact:true}).click();
+    assert.equal(await page.locator('.city-label[data-city-index="3"]').getAttribute('data-upgrades'),'1');
+    console.log('PASS Weedopolis city property management '+viewport.width+'x'+viewport.height);
     // Reset via the same engine entry point so the existing smoke scenario remains independent.
     await page.evaluate(()=>window.WeedopolisGame.newGame(['Player 1','Computer 1','Computer 2'],{computerSeats:[1,2]}));
     console.log('PASS Weedopolis native city auction '+viewport.width+'x'+viewport.height);
