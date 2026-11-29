@@ -104,6 +104,16 @@
       requestedSpace = eligibility.space;
     }
 
+    // Human offers must be evaluated by the computer, not approved on its behalf.
+    if (target.computer && !from.computer) {
+      const reserve = 350;
+      const incoming = offerCash + (offeredSpace ? offeredSpace.price * (completesGroup(offeredSpace,target.id) ? 2.5 : 1) : 0);
+      const outgoing = requestCash + (requestedSpace ? requestedSpace.price * (completesGroup(requestedSpace,target.id) || completesGroup(requestedSpace,from.id) ? 2.5 : 1.25) : 0);
+      if (target.money + offerCash - requestCash < reserve || incoming < outgoing || incoming <= 0) {
+        return { ok:false, reason:target.name + ' declined this offer. Try a more valuable exchange or additional Bud Bucks.' };
+      }
+    }
+
     from.money -= offerCash;
     target.money += offerCash;
     target.money -= requestCash;
