@@ -69,6 +69,48 @@ function run(seed, seats) {
   assert.equal(computer.money,before[1]+price);
 }
 
+// Human consent and pending-offer persistence use the actual browser engine.
+{
+  const storage = new Map();
+  const window = {localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)}};
+  const context = vm.createContext({window,console});
+  sources.forEach((source,index)=>vm.runInContext(source,context,{filename:scripts[index]}));
+  const game = window.WeedopolisGame;
+  function setup() {
+    game.newGame(['Human','Computer'],{seed:3,computerSeats:[1]});
+    game.state.turn=1;
+    game.state.phase='end';
+    const group=game.state.spaces.filter(s=>s.type==='property'&&s.colorGroup===game.state.spaces.find(p=>p.type==='property').colorGroup);
+    group.forEach((s,i)=>{s.owner=i===0?0:1;});
+    return group[0].index;
+  }
+  let index=setup();
+  assert.equal(game.queueHumanTrade(),true,'Computer generates offer for human-owned group completion');
+  assert.equal(game.state.spaces[index].owner,0,'Proposal does not transfer ownership');
+  assert.equal(game.computerDecision(),null,'Computer pauses while awaiting consent');
+  const offer=game.state.humanTrade;
+  assert.equal(game.trade(offer).ok,false,'Direct transfer without consent rejected');
+  game.nextTurn();
+  assert.equal(game.state.turn,1,'Turn cannot advance before response');
+  game.save();
+  game.state=null;
+  assert.equal(game.load(),true);
+  assert.ok(game.state.humanTrade,'Pending offer survives reload');
+  assert.equal(game.respondHumanTrade(false).declined,true);
+  assert.equal(game.state.spaces[index].owner,0,'Decline preserves ownership');
+  assert.equal(game.queueHumanTrade(),false,'No repeated proposals in same turn');
+  index=setup();
+  assert.equal(game.queueHumanTrade(),true);
+  const cash=game.state.players.reduce((sum,p)=>sum+p.money,0);
+  assert.equal(game.respondHumanTrade(true).ok,true);
+  assert.equal(game.state.spaces[index].owner,1,'Accepted offer transfers ownership');
+  assert.equal(game.state.players.reduce((sum,p)=>sum+p.money,0),cash,'Trade conserves cash');
+  assert.equal(game.respondHumanTrade(true).ok,false,'Offer cannot be accepted twice');
+  game.newGame(['Human',...Array.from({length:7},(_,i)=>'Computer '+(i+1))],{computerSeats:[1,2,3,4,5,6,7]});
+  assert.equal(game.state.players.length,8);
+  assert.equal(game.state.players.filter(p=>p.computer).length,7);
+}
+
 const results = [];
 for (const seats of [2,4]) {
   for (let seed=1;seed<=50;seed++) results.push(run(seed,seats));

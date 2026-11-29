@@ -25,6 +25,7 @@ window.addEventListener('DOMContentLoaded', function () {
 
   function phaseActionLabel(state) {
     if (!state) return 'Turn Actions';
+    if (state.humanTrade) return 'Review Trade Offer';
     if (state.phase === 'action' && state.pending?.type === 'buy') return 'Buy or Auction';
     if (state.phase === 'auction') return 'Resolve Auction';
     if (state.phase === 'end') return 'End Turn';
@@ -33,7 +34,7 @@ window.addEventListener('DOMContentLoaded', function () {
 
   function syncMobilePrimaryAction(state) {
     const player = state && state.players ? state.players[state.turn] : null;
-    if (player?.computer && state.phase !== 'auction' && state.phase !== 'finished') {
+    if (player?.computer && !state.humanTrade && state.phase !== 'auction' && state.phase !== 'finished') {
       mobilePrimaryButton.textContent = 'Computer turn';
       mobilePrimaryButton.disabled = true;
       mobilePrimaryButton.setAttribute('aria-disabled', 'true');
