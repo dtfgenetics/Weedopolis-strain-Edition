@@ -37,6 +37,7 @@ try{
     await page.locator('#cityToggle').click();
     await page.locator('#cityViewport canvas').waitFor({state:'visible',timeout:15000});
     assert.equal(await page.locator('.city-label').count(),40);
+    assert.equal(await page.locator('#cityViewport').getAttribute('data-festival'),'ready');
     assert.equal(await page.locator('.city-balance').count(),3);
     assert.equal(await page.locator('.city-label[data-city-index="1"]').textContent(),'Acapulco Gold · 60 BB');
     assert.equal(await page.locator('#cityViewport canvas').evaluate(c=>!!c.getContext('webgl2')),true);
