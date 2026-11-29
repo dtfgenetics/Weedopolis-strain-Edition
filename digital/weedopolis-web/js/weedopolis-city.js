@@ -41,13 +41,32 @@ function createPlot(space){
  const label=document.createElement('button');label.type='button';label.className='city-label';label.dataset.cityIndex=String(space.index);label.dataset.architecture=kind;label.textContent=space.name+(space.price?' · '+space.price+' BB':'');label.addEventListener('click',()=>{focusPlot(space.index);});labels.append(label);
  return {root,base,building,developments,label,space};
 }
+const money=n=>Number(n).toLocaleString('en-US')+' BB';
+function updateHud(state,index){
+ const current=state?.players[state.turn],space=state?.spaces[index??current?.position]||DATA.spaces[index??0];
+ const panel=document.getElementById('cityPropertyInfo'),balances=document.getElementById('cityBalances'),actions=document.getElementById('cityTurnActions');
+ panel.replaceChildren();balances.replaceChildren();actions.replaceChildren();
+ const heading=document.createElement('strong');heading.textContent=space.name;panel.append(heading);
+ const info=document.createElement('p');
+ info.textContent=space.price?('Price '+money(space.price)+' · '+(space.type==='property'?'Base rent '+money(space.rent[0])+' · Upgrade '+money(space.upgradeCost):space.type==='category'?'Premium Line':'Utility')+' · '+(space.owner==null?'Available':state?.players.find(p=>p.id===space.owner)?.name||'Owned')+(space.mortgaged?' · Mortgaged':'')):space.notes;
+ panel.append(info);
+ for(const p of state?.players||[]){
+ const item=document.createElement('span');item.className='city-balance'+(p.id===current?.id?' current':'');item.textContent=p.name+' · '+money(p.money)+(p.bankrupt?' · Out':'');balances.append(item);
+ }
+ // Forward to the authoritative existing controls, including auction/trade forms.
+ const original=document.querySelector('#turnPanel .action-row');
+ for(const button of original?.querySelectorAll('button')||[]){
+ const copy=document.createElement('button');copy.type='button';copy.textContent=button.textContent;copy.disabled=button.disabled;copy.className=button.className;copy.addEventListener('click',()=>button.click());actions.append(copy);
+ }
+ if(state?.phase==='auction'||state?.humanTrade){const more=document.createElement('button');more.type='button';more.textContent='View turn details';more.addEventListener('click',()=>{close();document.getElementById('turnSection').scrollIntoView({block:'start'});});actions.append(more);}
+}
 function focusPlot(index){
  if(!camera)return;following=false;selectedIndex=index;
  const p=boardPoint(index),out=new THREE.Vector3(p.x,0,p.z).normalize();
  arrival={index,start:performance.now(),duration:reduced()?0:650,from:camera.position.clone(),targetFrom:controls.target.clone(),to:new THREE.Vector3(p.x+out.x*8,9,p.z+out.z*8),targetTo:new THREE.Vector3(p.x,1,p.z)};
  const space=lastState?.spaces[index]||DATA.spaces[index];
  title.textContent=space.name+(space.price?' · '+space.price+' BB':'');
- document.querySelector('#board [data-space-index="'+index+'"]')?.click();
+ document.querySelector('#board [data-space-index="'+index+'"]')?.click();updateHud(lastState,index);
 }
 function resetCamera(){if(!camera)return;following=false;arrival=null;selectedIndex=null;controls.target.set(0,0,0);camera.position.set(36,48,38);controls.update();}
 function sync(state){
@@ -73,6 +92,7 @@ function sync(state){
    plot.developments.children.forEach((m,i)=>m.visible=s.upgrades===5?i===4:i<(s.upgrades||0));
  }
  const current=state?.players[state.turn],space=current&&state.spaces[current.position];
+ updateHud(state,selectedIndex);
  title.textContent=space?current.name+' · '+space.name+(space.price?' · '+space.price+' BB':''):'Strain City · 40 locations';
 }
 function resize(){if(!renderer)return;const w=host.clientWidth,h=host.clientHeight;if(w&&h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}}
@@ -117,5 +137,7 @@ function open(){
 }
 function close(){active=false;cancelAnimationFrame(frame);walk=null;arrival=null;dice?.hide();host.hidden=true;document.body.classList.remove('city-open');toggle.textContent='3D City';toggle.setAttribute('aria-pressed','false');}
 toggle.addEventListener('click',()=>{if(active){close();return;}try{open();}catch(error){close();title.textContent='3D is unavailable on this device';toggle.textContent='3D unavailable';toggle.disabled=true;console.warn('3D renderer unavailable',error);}});
-overview.addEventListener('click',resetCamera);follow.addEventListener('click',()=>{const p=Game.state?.players[Game.state.turn];if(p){focusPlot(p.position);following=true;}});
+document.getElementById('cityExit').addEventListener('click',close);
+document.getElementById('cityDetails').addEventListener('click',()=>{close();document.getElementById('propertySection').scrollIntoView({block:'start'});});
+overview.addEventListener('click',()=>{resetCamera();updateHud(lastState);});follow.addEventListener('click',()=>{const p=Game.state?.players[Game.state.turn];if(p){focusPlot(p.position);following=true;}});
 Game.onChange(sync);lastState=Game.state;
