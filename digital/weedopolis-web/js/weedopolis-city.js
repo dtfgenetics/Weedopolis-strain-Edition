@@ -2,13 +2,14 @@ import * as THREE from '../vendor/three/three.module.js';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
 import { boardPoint, routePoints, sampleRoute } from './city-layout.js';
 import { buildLocation } from './city-buildings.js';
+import { makeDice } from './city-dice.js';
 // OrbitControls setup adapted from Bizangel/MonopolyClone CameraController.tsx.
 // Copyright (c) 2022 Luis De Ávila; see licenses/monopolyclone-MIT.txt.
 const Game=window.WeedopolisGame, DATA=window.WEEDOPOLIS_EDITION;
 const host=document.getElementById('cityViewport'),toggle=document.getElementById('cityToggle');
 const title=document.getElementById('cityLocation'),overview=document.getElementById('cityOverview');
 const follow=document.getElementById('cityFollow'),labels=document.getElementById('cityLabels');
-let scene,renderer,camera,controls,observer,frame=0,active=false,following=true;
+let scene,renderer,camera,controls,observer,dice,frame=0,active=false,following=true,previousRoll=0;
 let lastState=null,previousMovement=null,walk=null,arrival=null,selectedIndex=null;
 const plots=[],actors=new Map(),palette=[0xe9b749,0xe45d53,0x42a1d3,0x9b69d4,0x65c889,0xf4a263,0xeeeeee,0xd472ae];
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -52,9 +53,12 @@ function resetCamera(){if(!camera)return;following=false;arrival=null;selectedIn
 function sync(state){
  lastState=state;if(!active)return;
  const movement=state?.lastMovement;
+ const roll=state?.rollSequence||0;
+ if(roll!==previousRoll&&state?.lastDiceTotal){const pos=movement?.from??state.players[state.turn].position;dice.roll(state.dice,boardPoint(pos),reduced());}
+ previousRoll=roll;
  if(movement&&movement!==previousMovement&&actors.has(movement.playerId)&&!reduced()){
    const points=routePoints(movement);
-   if(points.length>1&&state.players.find(p=>p.id===movement.playerId)?.position===movement.to){arrival=null;selectedIndex=null;walk={id:movement.playerId,points,start:performance.now(),duration:Math.min(1700,points.length*130),destination:movement.to};following=true;}
+   if(points.length>1&&state.players.find(p=>p.id===movement.playerId)?.position===movement.to){arrival=null;selectedIndex=null;walk={id:movement.playerId,points,start:performance.now()+(dice.rolling?650:0),duration:Math.min(1700,points.length*130),destination:movement.to};following=true;}
  }
  previousMovement=movement;
  for(const p of state?.players||[]){
@@ -75,7 +79,9 @@ function resize(){if(!renderer)return;const w=host.clientWidth,h=host.clientHeig
 function tick(now){
  if(!active)return;frame=requestAnimationFrame(tick);
  if(document.hidden)return;
- if(walk){
+ dice.update(now);
+ if(walk&&now>=walk.start){
+   dice.hide();
    const a=actors.get(walk.id),t=Math.min(1,(now-walk.start)/walk.duration),p=sampleRoute(walk.points,t);
    a.root.position.set(p.x,.23,p.z);a.root.rotation.y=p.yaw;
    const gait=Math.sin(now*.018)*.55*(1-t*.25);a.legs.forEach((l,i)=>l.rotation.x=gait*(i?1:-1));a.arms.forEach((l,i)=>l.rotation.x=-gait*(i?1:-1));
@@ -97,7 +103,7 @@ function open(){
  if(!renderer){
    renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;
    renderer.domElement.setAttribute('aria-label','Interactive 3D Strain City');host.prepend(renderer.domElement);
-   scene=new THREE.Scene();scene.background=new THREE.Color(0xc4dccc);
+   scene=new THREE.Scene();dice=makeDice(THREE,scene);scene.background=new THREE.Color(0xc4dccc);
    camera=new THREE.PerspectiveCamera(45,1,.1,180);
    controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=5;controls.maxDistance=90;controls.maxPolarAngle=Math.PI*.47;controls.screenSpacePanning=false;controls.addEventListener('start',()=>{arrival=null;following=false;});
    scene.add(new THREE.HemisphereLight(0xfff5db,0x3e6351,2.1));
@@ -107,9 +113,9 @@ function open(){
    renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();close();toggle.textContent='3D unavailable';toggle.disabled=true;});
    observer=new ResizeObserver(resize);observer.observe(host);
  }
- host.hidden=false;document.body.classList.add('city-open');active=true;toggle.textContent='Exit 3D';toggle.setAttribute('aria-pressed','true');resetCamera();previousMovement=lastState?.lastMovement;sync(Game.state);resize();frame=requestAnimationFrame(tick);
+ host.hidden=false;document.body.classList.add('city-open');active=true;toggle.textContent='Exit 3D';toggle.setAttribute('aria-pressed','true');resetCamera();previousMovement=lastState?.lastMovement;previousRoll=Game.state?.rollSequence||0;sync(Game.state);resize();frame=requestAnimationFrame(tick);
 }
-function close(){active=false;cancelAnimationFrame(frame);walk=null;arrival=null;host.hidden=true;document.body.classList.remove('city-open');toggle.textContent='3D City';toggle.setAttribute('aria-pressed','false');}
+function close(){active=false;cancelAnimationFrame(frame);walk=null;arrival=null;dice?.hide();host.hidden=true;document.body.classList.remove('city-open');toggle.textContent='3D City';toggle.setAttribute('aria-pressed','false');}
 toggle.addEventListener('click',()=>{if(active){close();return;}try{open();}catch(error){close();title.textContent='3D is unavailable on this device';toggle.textContent='3D unavailable';toggle.disabled=true;console.warn('3D renderer unavailable',error);}});
 overview.addEventListener('click',resetCamera);follow.addEventListener('click',()=>{const p=Game.state?.players[Game.state.turn];if(p){focusPlot(p.position);following=true;}});
 Game.onChange(sync);lastState=Game.state;
