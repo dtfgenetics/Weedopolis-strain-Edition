@@ -45,9 +45,33 @@ function run(seed, seats) {
   return {seed,seats,steps,turns,trades,finished,winner:finished ? active[0]?.id ?? null : null,balances:state.players.map(p=>p.money),randomState:state.seedState};
 }
 
+// Exercise the same production scripts with mixed human/computer seats.
+{
+  const window = {};
+  const context = vm.createContext({window,console});
+  sources.forEach((source,index) => vm.runInContext(source,context,{filename:scripts[index]}));
+  const game = window.WeedopolisGame;
+  game.newGame(['Human','Computer'],{seed:1,computerSeats:[1]});
+  const space = game.state.spaces.find(s=>s.type==='property');
+  space.owner = 1;
+  const human = game.state.players[0], computer = game.state.players[1];
+  human.money = 2000;
+  computer.money = 1000;
+  const before = [human.money,computer.money,space.owner];
+  const offer = {targetPlayerId:1,requestSpaceIndex:space.index,requestCash:0,offerCash:1};
+  assert.equal(game.trade(offer).ok,false,'Computer rejects undervalued offer');
+  assert.deepEqual([human.money,computer.money,space.owner],before,'Rejected trade does not mutate economic state');
+  const price = Math.ceil(space.price*3);
+  assert.equal(game.trade({...offer,offerCash:price}).ok,true,'Computer accepts sufficiently valuable offer');
+  assert.equal(space.owner,0);
+  assert.equal(human.money+computer.money,before[0]+before[1],'Trade conserves cash');
+  assert.equal(human.money,before[0]-price);
+  assert.equal(computer.money,before[1]+price);
+}
+
 const results = [];
 for (const seats of [2,4]) {
-  for (let seed=1;seed<=10;seed++) results.push(run(seed,seats));
+  for (let seed=1;seed<=50;seed++) results.push(run(seed,seats));
 }
 assert.deepEqual(run(1,2),results[0], 'Identical seed must reproduce the same match');
 console.log(JSON.stringify({matches:results.length,finished:results.filter(r=>r.finished).length,capped:results.filter(r=>!r.finished).length,results},null,2));
