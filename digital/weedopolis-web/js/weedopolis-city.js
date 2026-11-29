@@ -52,6 +52,38 @@ function updateHud(state,index){
  const info=document.createElement('p');
  info.textContent=space.price?('Price '+money(space.price)+' · '+(space.type==='property'?'Base rent '+money(space.rent[0])+' · Upgrade '+money(space.upgradeCost):space.type==='category'?'Premium Line':'Utility')+' · '+(space.owner==null?'Available':state?.players.find(p=>p.id===space.owner)?.name||'Owned')+(space.mortgaged?' · Mortgaged':'')):space.notes;
  panel.append(info);
+ if(Game.isOwnable(space)){
+   const details=document.createElement('details');details.className='city-deed';
+   const summary=document.createElement('summary');summary.textContent='Rent and development prices';details.append(summary);
+   const rows=[['Purchase',money(space.price)],['Mortgage',money(space.mortgageValue)],['Redeem',money(Math.ceil(space.mortgageValue*1.1))]];
+   if(space.type==='property'){
+     rows.push(['Base rent',money(space.rent[0])],['Complete group',money(space.rent[0]*2)]);
+     for(let i=1;i<=4;i++)rows.push([i+' Grow Tent'+(i===1?'':'s'),money(space.rent[i])]);
+     rows.push(['Dispensary',money(space.rent[5])],['Each upgrade',money(space.upgradeCost)]);
+   }else if(space.type==='category'){DATA.categoryRent.forEach((v,i)=>rows.push([(i+1)+' Premium Line'+(i?'s':''),money(v)]));}
+   else{rows.push(['One utility',DATA.utilityMultipliers.one+' × roll basis'],['Both utilities',DATA.utilityMultipliers.both+' × roll basis'],['Roll basis','Greater of dice total or 7']);}
+   const list=document.createElement('dl');for(const [k,v] of rows){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;list.append(dt,dd);}details.append(list);panel.append(details);
+ }
+ if(current&&!current.computer&&!current.bankrupt&&!state.humanTrade&&['roll','end'].includes(state.phase)){
+   const owned=state.spaces.filter(s=>s.owner===current.id);
+   if(owned.length){
+     const select=document.createElement('select');select.setAttribute('aria-label','Manage owned property');
+     const empty=document.createElement('option');empty.value='';empty.textContent='Manage owned property';select.append(empty);
+     for(const s of owned){const option=document.createElement('option');option.value=String(s.index);option.textContent=s.name+(s.mortgaged?' · Mortgaged':'');select.append(option);}
+     select.value=space.owner===current.id?String(space.index):'';
+     select.addEventListener('change',()=>{if(select.value!=='')focusPlot(Number(select.value));});panel.append(select);
+   }
+   if(space.owner===current.id){
+     const group=document.createElement('div');group.className='city-manage-actions';
+     const turn=state.turn,phase=state.phase;
+     const control=(label,disabled,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.addEventListener('click',()=>{if(Game.state===state&&state.turn===turn&&state.phase===phase&&!state.humanTrade&&space.owner===current.id&&!b.disabled)fn();});group.append(b);};
+     if(space.type==='property'&&!space.mortgaged&&space.upgrades<5)control((space.upgrades===4?'Build Dispensary':'Add Grow Tent')+' · '+money(space.upgradeCost),!Game.canUpgrade(space.index),()=>Game.upgrade(space.index));
+     if(space.mortgaged)control('Redeem · '+money(Math.ceil(space.mortgageValue*1.1)),current.money<Math.ceil(space.mortgageValue*1.1),()=>Game.unmortgage(space.index));
+     else control('Mortgage · '+money(space.mortgageValue),space.upgrades>0,()=>Game.mortgage(space.index));
+     panel.append(group);
+   }
+ }
+
  for(const p of state?.players||[]){
  const item=document.createElement('span');item.className='city-balance'+(p.id===current?.id?' current':'');item.textContent=p.name+' · '+money(p.money)+(p.bankrupt?' · Out':'');balances.append(item);
  }
@@ -188,6 +220,6 @@ function open(){
 function close(){active=false;cancelAnimationFrame(frame);walk=null;arrival=null;dice?.hide();host.hidden=true;document.body.classList.remove('city-open');toggle.textContent='3D City';toggle.setAttribute('aria-pressed','false');}
 toggle.addEventListener('click',()=>{if(active){close();return;}try{open();}catch(error){close();title.textContent='3D is unavailable on this device';toggle.textContent='3D unavailable';toggle.disabled=true;console.warn('3D renderer unavailable',error);}});
 document.getElementById('cityExit').addEventListener('click',close);
-document.getElementById('cityDetails').addEventListener('click',()=>{close();document.getElementById('propertySection').scrollIntoView({block:'start'});});
+document.getElementById('cityDetails').addEventListener('click',()=>{const details=document.querySelector('.city-deed');if(details)details.open=!details.open;});
 overview.addEventListener('click',()=>{resetCamera();updateHud(lastState);});follow.addEventListener('click',()=>{const p=Game.state?.players[Game.state.turn];if(p){focusPlot(p.position);following=true;}});
 Game.onChange(sync);lastState=Game.state;
