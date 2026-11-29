@@ -257,8 +257,31 @@ window.addEventListener('DOMContentLoaded', function () {
         header.appendChild(makeElement('span', 'status-badge', 'Bankrupt'));
       }
       item.appendChild(header);
-      const ownedCount = state.spaces.filter(function (space) { return space.owner === player.id; }).length;
-      item.appendChild(makeElement('p', '', formatMoney(player.money) + ' · ' + ownedCount + ' owned · ' + state.spaces[player.position].name));
+      const owned = state.spaces.filter(space=>space.owner===player.id);
+      const mortgaged = owned.filter(space=>space.mortgaged).length;
+      const tents = owned.reduce((sum,space)=>sum+(space.upgrades===5?0:space.upgrades||0),0);
+      const dispensaries = owned.filter(space=>space.upgrades===5).length;
+      const groups = [...new Set(owned.filter(space=>space.type==='property').map(space=>space.colorGroup))].filter(group=>Game.ownsFullGroup(player.id,group));
+      item.appendChild(makeElement('p','portfolio-location',(player.computer?'Computer · ':'Human · ')+state.spaces[player.position].name));
+      const stats = makeElement('dl','portfolio-stats');
+      for(const [label,value] of [['Cash',formatMoney(player.money)],['Owned spaces',owned.length],['Complete groups',groups.length],['Mortgaged',mortgaged],['Grow Tents',tents],['Dispensaries',dispensaries]]) {
+        stats.append(makeElement('dt','',label),makeElement('dd','',String(value)));
+      }
+      item.appendChild(stats);
+      if(owned.length){
+        const portfolio=makeElement('details','portfolio-holdings');
+        portfolio.appendChild(makeElement('summary','','View holdings ('+owned.length+')'));
+        const holdings=makeElement('ul','portfolio-holding-list');
+        for(const space of owned){
+          const entry=makeElement('li');
+          const button=makeButton(space.name,()=>selectSpace(space.index,state),{className:'portfolio-deed-link'});
+          button.style.setProperty('--holding-color',space.color);
+          entry.append(button,makeElement('span','',space.mortgaged?'Mortgaged':space.upgrades===5?'Dispensary':space.upgrades?space.upgrades+' tents':'Owned'));
+          holdings.appendChild(entry);
+        }
+        portfolio.appendChild(holdings);
+        item.appendChild(portfolio);
+      }
       if (player.inJail) item.appendChild(makeElement('p', '', 'In Trim Jail · turn ' + player.jailTurns));
       list.appendChild(item);
     });
