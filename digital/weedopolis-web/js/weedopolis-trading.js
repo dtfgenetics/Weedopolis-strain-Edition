@@ -30,6 +30,35 @@
     return { ok: true, space };
   };
 
+  // A trade is useful when it completes a group; do not dismantle completed groups.
+  function completesGroup(space, playerId) {
+    if (space.type !== 'property') return false;
+    const group = Game.state.spaces.filter(s => s.type === 'property' && s.colorGroup === space.colorGroup);
+    return group.length > 1 && group.every(s => s.index === space.index || s.owner === playerId && !s.mortgaged);
+  }
+
+  Game.computerTradeOffer = function () {
+    const player = this.currentPlayer();
+    if (!player?.computer || player.bankrupt || this.state.phase !== 'end' || player.money < 0) return null;
+    const own = this.state.spaces.filter(s => s.owner === player.id && this.tradeEligibility(s.index,player.id).ok && !completesGroup(s,player.id));
+    for (const target of this.activePlayers()) {
+      if (!target.computer || target.id === player.id || target.money < 0) continue;
+      const wants = this.state.spaces.filter(s => s.owner === target.id && this.tradeEligibility(s.index,target.id).ok && completesGroup(s,player.id) && !completesGroup(s,target.id));
+      for (const requested of wants) {
+        const offered = own.find(s => completesGroup(s,target.id) && s.colorGroup !== requested.colorGroup);
+        if (offered) {
+          const delta = requested.price - offered.price;
+          if (player.money - Math.max(0,delta) >= 350 && target.money - Math.max(0,-delta) >= 350) {
+            return { targetPlayerId:target.id, offerSpaceIndex:offered.index, requestSpaceIndex:requested.index, offerCash:Math.max(0,delta), requestCash:Math.max(0,-delta) };
+          }
+        }
+        const premium = Math.ceil(requested.price * 2.5);
+        if (player.money - premium >= 350) return { targetPlayerId:target.id, requestSpaceIndex:requested.index, offerCash:premium, requestCash:0 };
+      }
+    }
+    return null;
+  };
+
   Game.trade = function (input) {
     if (!this.state) return { ok: false, reason: 'No game is running.' };
     if (!['roll', 'end'].includes(this.state.phase)) {
