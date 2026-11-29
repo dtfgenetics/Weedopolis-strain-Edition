@@ -259,3 +259,6 @@ button,.mobile-game-dock a,.mobile-game-dock button{min-height:44px}
   .game-command-bar .bud-bucks-display{min-width:0;padding:.3rem;justify-content:center}
   .game-command-bar .bud-bucks-display strong{font-size:.85rem;overflow-wrap:anywhere}
 }
+
+.deck-reveal-label{font-size:.7rem;color:#f5df9b;letter-spacing:.08em;text-transform:uppercase}
+.deck-original-art{display:block;width:min(100%,220px);height:auto;margin:.5rem auto;border-radius:.5rem}
