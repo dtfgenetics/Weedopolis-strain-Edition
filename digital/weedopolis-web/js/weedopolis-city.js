@@ -9,13 +9,14 @@ import { decorateLandmark, landmarks } from './city-landmarks.js';
 import { createCharacter, characterNames } from './city-characters.js';
 import { createCityEffects } from './city-effects.js';
 import { createCityLighting, cityLightingModes } from './city-lighting.js';
+import { buildFestival } from './city-festival.js';
 // OrbitControls setup adapted from Bizangel/MonopolyClone CameraController.tsx.
 // Copyright (c) 2022 Luis De Ávila; see licenses/monopolyclone-MIT.txt.
 const Game=window.WeedopolisGame, DATA=window.WEEDOPOLIS_EDITION;
 const host=document.getElementById('cityViewport'),toggle=document.getElementById('cityToggle');
 const title=document.getElementById('cityLocation'),overview=document.getElementById('cityOverview');
 const follow=document.getElementById('cityFollow'),labels=document.getElementById('cityLabels');
-let scene,renderer,camera,controls,observer,dice,environment,effects,lighting,frame=0,active=false,following=true,previousRoll=0;
+let scene,renderer,camera,controls,observer,dice,environment,effects,lighting,festival,frame=0,active=false,following=true,previousRoll=0;
 let lastState=null,previousMovement=null,walk=null,arrival=null,selectedIndex=null,cinematicUntil=0;
 const busy=()=>active&&!reduced()&&!document.hidden&&performance.now()<cinematicUntil;
 Game.cityPresentationBusy=busy;
@@ -184,7 +185,7 @@ function tick(now){
  if(document.hidden)return;
  refreshLock();dice.update(now);effects.update(now);
  const notice=document.getElementById('cityTransaction');if(Number(notice.dataset.expires||0)<now&&notice.textContent)notice.textContent='';
- environment?.update(now,reduced());
+ environment?.update(now,reduced());festival?.update(now,reduced());
  for(const plot of plots){plot.developments.update(now,reduced());plot.landmark.update(now,plot.space.index===selectedIndex,reduced());}
  if(walk&&now>=walk.start){
    dice.hide();
@@ -215,6 +216,7 @@ function open(){
    lighting=createCityLighting(THREE,scene,renderer);
    box(36,.5,36,0x395944,0,-.25,0,scene);box(28,.1,28,0x708c68,0,.02,0,scene);
    environment=buildCityEnvironment(THREE,scene);
+   festival=buildFestival(THREE,scene);
    for(const space of DATA.spaces)plots.push(createPlot(space));
    renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();close();toggle.textContent='3D unavailable';toggle.disabled=true;});
    observer=new ResizeObserver(resize);observer.observe(host);
