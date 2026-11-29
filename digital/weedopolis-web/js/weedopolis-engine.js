@@ -533,6 +533,54 @@
       this.log(`${player.name} is bankrupt.`);
     },
 
+    // Pure decision policy: the caller applies actions through existing rules.
+    computerBid(player, space) {
+      if (!player || player.bankrupt || !space || space.owner !== null || !this.isOwnable(space)) return 0;
+      const reserve = 200;
+      return Math.max(0, Math.floor(Math.min(player.money - reserve, space.price)));
+    },
+
+    computerDecision() {
+      const state = this.state;
+      if (!state || state.phase === 'finished') return null;
+      const player = this.currentPlayer();
+      if (!player || player.bankrupt) return { type: 'end' };
+      if (state.phase === 'roll') {
+        if (player.inJail && (player.jailFreeCards > 0 || player.money >= 450)) return { type: 'release' };
+        return { type: 'roll' };
+      }
+      if (state.phase === 'action' && state.pending?.type === 'buy') {
+        const space = state.spaces[state.pending.spaceIndex];
+        return { type: space && this.computerBid(player, space) >= space.price ? 'buy' : 'decline' };
+      }
+      if (state.phase === 'auction' && state.pending?.type === 'buy') {
+        const space = state.spaces[state.pending.spaceIndex];
+        return { type: 'auction', bids: Object.fromEntries(this.activePlayers().map(p => [p.id, this.computerBid(p, space)])) };
+      }
+      if (state.phase === 'end') {
+        const candidates = state.spaces.filter(s => this.canUpgrade(s.index) && player.money - s.upgradeCost >= 350);
+        candidates.sort((a,b) => a.upgradeCost - b.upgradeCost || a.index - b.index);
+        return candidates.length ? { type: 'upgrade', index: candidates[0].index } : { type: 'end' };
+      }
+      return null;
+    },
+
+    stepComputer() {
+      const decision = this.computerDecision();
+      if (!decision) return false;
+      switch (decision.type) {
+        case 'roll': this.rollDice(); break;
+        case 'release': this.payToLeaveJail(); break;
+        case 'buy': this.buyCurrent(); break;
+        case 'decline': this.declineCurrent(); break;
+        case 'auction': this.auctionCurrent(decision.bids); break;
+        case 'upgrade': this.upgrade(decision.index); break;
+        case 'end': this.nextTurn(); break;
+        default: return false;
+      }
+      return true;
+    },
+
     ownedBy(playerId) {
       return this.state.spaces.filter((s) => s.owner === playerId);
     }

@@ -183,4 +183,37 @@ assert.equal(state.lastMovement.from, 39);
 assert.equal(state.lastMovement.to, 0);
 assert.equal(JSON.stringify(state.lastMovement.path), '[0]');
 
+
+state = freshGame();
+assert.equal(game.computerDecision().type, 'roll');
+state.players[0].inJail = true;
+state.players[0].jailFreeCards = 1;
+assert.equal(game.computerDecision().type, 'release');
+assert.equal(game.stepComputer(), true);
+assert.equal(state.players[0].inJail, false);
+state.players[0].position = 1;
+game.resolveLanding(state.players[0]);
+assert.equal(game.computerDecision().type, 'buy');
+assert.equal(game.stepComputer(), true);
+assert.equal(state.spaces[1].owner, 0);
+state = freshGame();
+state.players[0].money = 100;
+state.players[0].position = 1;
+game.resolveLanding(state.players[0]);
+assert.equal(game.computerDecision().type, 'decline');
+assert.equal(game.stepComputer(), true);
+assert.equal(game.computerDecision().type, 'auction');
+assert.equal(game.computerDecision().bids[0], 0);
+assert.equal(game.stepComputer(), true);
+assert.equal(state.spaces[1].owner, 1);
+state = freshGame();
+state.spaces[1].owner = 0;
+state.spaces[3].owner = 0;
+state.phase = 'end';
+assert.equal(game.computerDecision().type, 'upgrade');
+assert.equal(game.stepComputer(), true);
+assert.equal(state.spaces[1].upgrades, 1);
+state.phase = 'finished';
+assert.equal(game.stepComputer(), false);
+
 console.log("Weedopolis gameplay regression validation passed.");
