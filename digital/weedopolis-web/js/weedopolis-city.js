@@ -3,13 +3,14 @@ import { OrbitControls } from '../vendor/three/OrbitControls.js';
 import { boardPoint, routePoints, sampleRoute } from './city-layout.js';
 import { buildLocation } from './city-buildings.js';
 import { makeDice } from './city-dice.js';
+import { buildCityEnvironment } from './city-environment.js';
 // OrbitControls setup adapted from Bizangel/MonopolyClone CameraController.tsx.
 // Copyright (c) 2022 Luis De Ávila; see licenses/monopolyclone-MIT.txt.
 const Game=window.WeedopolisGame, DATA=window.WEEDOPOLIS_EDITION;
 const host=document.getElementById('cityViewport'),toggle=document.getElementById('cityToggle');
 const title=document.getElementById('cityLocation'),overview=document.getElementById('cityOverview');
 const follow=document.getElementById('cityFollow'),labels=document.getElementById('cityLabels');
-let scene,renderer,camera,controls,observer,dice,frame=0,active=false,following=true,previousRoll=0;
+let scene,renderer,camera,controls,observer,dice,environment,frame=0,active=false,following=true,previousRoll=0;
 let lastState=null,previousMovement=null,walk=null,arrival=null,selectedIndex=null;
 const plots=[],actors=new Map(),palette=[0xe9b749,0xe45d53,0x42a1d3,0x9b69d4,0x65c889,0xf4a263,0xeeeeee,0xd472ae];
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -53,12 +54,55 @@ function updateHud(state,index){
  for(const p of state?.players||[]){
  const item=document.createElement('span');item.className='city-balance'+(p.id===current?.id?' current':'');item.textContent=p.name+' · '+money(p.money)+(p.bankrupt?' · Out':'');balances.append(item);
  }
- // Forward to the authoritative existing controls, including auction/trade forms.
- const original=document.querySelector('#turnPanel .action-row');
- for(const button of original?.querySelectorAll('button')||[]){
- const copy=document.createElement('button');copy.type='button';copy.textContent=button.textContent;copy.disabled=button.disabled;copy.className=button.className;copy.addEventListener('click',()=>button.click());actions.append(copy);
+ // Reuse the actual game controls (not cloned controls) so auction and trade
+ // event handlers, validation, consent, and accessibility remain intact.
+ if(state?.humanTrade){
+   const offer=state.humanTrade;
+   const give=[offer.offerSpaceIndex==null?null:state.spaces[offer.offerSpaceIndex]?.name,offer.offerCash?money(offer.offerCash):null].filter(Boolean).join(' + ')||'Nothing';
+   const receive=[offer.requestSpaceIndex==null?null:state.spaces[offer.requestSpaceIndex]?.name,offer.requestCash?money(offer.requestCash):null].filter(Boolean).join(' + ')||'Nothing';
+   const message=document.createElement('p');message.textContent=current.name+' offers '+give+' for '+receive+'.';actions.append(message);
  }
- if(state?.phase==='auction'||state?.humanTrade){const more=document.createElement('button');more.type='button';more.textContent='View turn details';more.addEventListener('click',()=>{close();document.getElementById('turnSection').scrollIntoView({block:'start'});});actions.append(more);}
+ if(state?.phase==='auction'&&state.pending?.type==='buy'){
+   const lot=state.spaces[state.pending.spaceIndex];
+   const heading=document.createElement('strong');heading.textContent='Auction · '+lot.name+' · '+money(lot.price);actions.append(heading);
+   const fields=document.createElement('div');fields.className='city-auction-fields';
+   const inputs=[];
+   for(const p of state.players.filter(p=>!p.bankrupt)){
+     const label=document.createElement('label');label.textContent=p.name+' · '+money(p.money);
+     if(p.computer){const text=document.createElement('span');text.textContent='Automatic bid';label.append(text);}
+     else{const input=document.createElement('input');input.type='number';input.min='0';input.max=String(Math.max(0,p.money));input.step='1';input.value='0';input.inputMode='numeric';input.setAttribute('aria-label',p.name+' city auction bid');label.append(input);inputs.push([p,input]);}
+     fields.append(label);
+   }
+   actions.append(fields);
+   const submit=document.createElement('button');submit.type='button';submit.className='primary';submit.textContent='Resolve Auction';
+   const status=document.createElement('p');status.setAttribute('role','status');
+   submit.addEventListener('click',()=>{
+     if(Game.state!==state||state.phase!=='auction'||state.pending?.spaceIndex!==lot.index)return;
+     const bids={};
+     for(const [p,input] of inputs){const n=Number(input.value);if(!Number.isSafeInteger(n)||n<0||n>p.money){status.textContent='Enter a whole-number bid within each balance.';input.focus();return;}bids[p.id]=n;}
+     for(const p of state.players.filter(p=>p.computer&&!p.bankrupt))bids[p.id]=Game.computerBid(p,lot);
+     Game.auctionCurrent(bids);
+   });actions.append(submit,status);
+ }
+ // Module listeners may run before the DOMContentLoaded flat-board listener.
+ // Derive controls from the current engine state, never from stale DOM.
+ const action=(label,fn,disabled=false,primary=false)=>{
+   const button=document.createElement('button');button.type='button';button.textContent=label;button.disabled=disabled;if(primary)button.className='primary';
+   const phase=state.phase,turn=state.turn,pending=state.pending,offer=state.humanTrade;
+   button.addEventListener('click',()=>{if(Game.state===state&&state.phase===phase&&state.turn===turn&&state.pending===pending&&state.humanTrade===offer&&!button.disabled)fn();});actions.append(button);
+ };
+ if(state&&current){
+   if(state.humanTrade){action('Accept Offer',()=>Game.respondHumanTrade(true),false,true);action('Decline Offer',()=>Game.respondHumanTrade(false));}
+   else if(!current.computer&&!current.bankrupt){
+     if(state.phase==='roll'){action('Roll Dice',()=>Game.rollDice(),false,true);if(current.inJail)action(current.jailFreeCards>0?'Use Trim Jail Card':'Pay 50 BB to Leave',()=>Game.payToLeaveJail());}
+     else if(state.phase==='action'&&state.pending?.type==='buy'){const lot=state.spaces[state.pending.spaceIndex];action('Buy '+lot.name,()=>Game.buyCurrent(),current.money<lot.price,true);action('Send to Auction',()=>Game.declineCurrent());}
+     else if(state.phase==='end')action('End Turn',()=>Game.nextTurn(),false,true);
+   }
+ }
+ const cardList=state?.turnCards?.length?state.turnCards:state?.pending?.card?[state.pending.card]:[];
+ for(const card of cardList){const message=document.createElement('p');message.className='city-card-notice';message.textContent=card.deck+' · '+card.text;actions.prepend(message);}
+ if(state?.phase==='finished'){const winner=document.createElement('strong');winner.textContent=(Game.activePlayers()[0]?.name||'No player')+' wins Weedopolis.';actions.append(winner);}
+
 }
 function focusPlot(index){
  if(!camera)return;following=false;selectedIndex=index;
@@ -100,6 +144,7 @@ function tick(now){
  if(!active)return;frame=requestAnimationFrame(tick);
  if(document.hidden)return;
  dice.update(now);
+ environment?.update(now,reduced());
  if(walk&&now>=walk.start){
    dice.hide();
    const a=actors.get(walk.id),t=Math.min(1,(now-walk.start)/walk.duration),p=sampleRoute(walk.points,t);
@@ -129,6 +174,7 @@ function open(){
    scene.add(new THREE.HemisphereLight(0xfff5db,0x3e6351,2.1));
    const sun=new THREE.DirectionalLight(0xffecd0,2.4);sun.position.set(15,30,12);scene.add(sun);
    box(36,.5,36,0x395944,0,-.25,0,scene);box(28,.1,28,0x708c68,0,.02,0,scene);
+   environment=buildCityEnvironment(THREE,scene);
    for(const space of DATA.spaces)plots.push(createPlot(space));
    renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();close();toggle.textContent='3D unavailable';toggle.disabled=true;});
    observer=new ResizeObserver(resize);observer.observe(host);
