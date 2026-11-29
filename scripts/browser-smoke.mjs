@@ -37,6 +37,17 @@ try{
     await page.locator('#cityToggle').click();
     await page.locator('#cityViewport canvas').waitFor({state:'visible',timeout:15000});
     assert.equal(await page.locator('.city-label').count(),40);
+    assert.equal(await page.locator('#cityViewport').getAttribute('data-festival'),'ready');
+    assert.equal(await page.locator('#cityLocationPicker option').count(),41);
+    await page.locator('#cityLocationPicker').selectOption('19');
+    assert.equal(await page.locator('#cityPropertyInfo strong').textContent(),'Blue Dream');
+    await page.locator('#cityLocationPicker').selectOption('39');
+    assert.equal(await page.locator('#cityPropertyInfo strong').textContent(),'Permanent Marker');
+    await page.locator('#cityOverview').click();
+    await page.waitForFunction(()=>document.querySelectorAll('.city-label:not([hidden])').length>0);
+    assert.ok(await page.locator('.city-label:not([hidden])').count()<=(viewport.width<600?8:18));
+    console.log('PASS Weedopolis festival and location navigation '+viewport.width+'x'+viewport.height);
+
     assert.equal(await page.locator('.city-balance').count(),3);
     assert.equal(await page.locator('.city-label[data-city-index="1"]').textContent(),'Acapulco Gold · 60 BB');
     assert.equal(await page.locator('#cityViewport canvas').evaluate(c=>!!c.getContext('webgl2')),true);

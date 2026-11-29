@@ -9,13 +9,15 @@ import { decorateLandmark, landmarks } from './city-landmarks.js';
 import { createCharacter, characterNames } from './city-characters.js';
 import { createCityEffects } from './city-effects.js';
 import { createCityLighting, cityLightingModes } from './city-lighting.js';
+import { chooseLabels } from './city-label-layout.js';
+import { buildFestival } from './city-festival.js';
 // OrbitControls setup adapted from Bizangel/MonopolyClone CameraController.tsx.
 // Copyright (c) 2022 Luis De Ávila; see licenses/monopolyclone-MIT.txt.
 const Game=window.WeedopolisGame, DATA=window.WEEDOPOLIS_EDITION;
 const host=document.getElementById('cityViewport'),toggle=document.getElementById('cityToggle');
 const title=document.getElementById('cityLocation'),overview=document.getElementById('cityOverview');
 const follow=document.getElementById('cityFollow'),labels=document.getElementById('cityLabels');
-let scene,renderer,camera,controls,observer,dice,environment,effects,lighting,frame=0,active=false,following=true,previousRoll=0;
+let scene,renderer,camera,controls,observer,dice,environment,effects,lighting,festival,frame=0,active=false,following=true,previousRoll=0;
 let lastState=null,previousMovement=null,walk=null,arrival=null,selectedIndex=null,cinematicUntil=0;
 const busy=()=>active&&!reduced()&&!document.hidden&&performance.now()<cinematicUntil;
 Game.cityPresentationBusy=busy;
@@ -138,14 +140,14 @@ function updateHud(state,index){
 
 }
 function focusPlot(index){
- if(!camera)return;following=false;selectedIndex=index;
+ if(!camera)return;following=false;selectedIndex=index;document.getElementById('cityLocationPicker').value=String(index);
  const p=boardPoint(index),out=new THREE.Vector3(p.x,0,p.z).normalize();
  arrival={index,start:performance.now(),duration:reduced()?0:650,from:camera.position.clone(),targetFrom:controls.target.clone(),to:new THREE.Vector3(p.x+out.x*8,9,p.z+out.z*8),targetTo:new THREE.Vector3(p.x,1,p.z)};
  const space=lastState?.spaces[index]||DATA.spaces[index];
  title.textContent=space.name+(space.price?' · '+space.price+' BB':'');
  document.querySelector('#board [data-space-index="'+index+'"]')?.click();updateHud(lastState,index);
 }
-function resetCamera(){if(!camera)return;following=false;arrival=null;selectedIndex=null;controls.target.set(0,0,0);camera.position.set(36,48,38);controls.update();}
+function resetCamera(){if(!camera)return;following=false;arrival=null;selectedIndex=null;document.getElementById('cityLocationPicker').value='';controls.target.set(0,0,0);camera.position.set(36,48,38);controls.update();}
 function sync(state){
  lastState=state;if(!active)return;
  const events=effects.sync(state,boardPoint,performance.now(),reduced());
@@ -184,7 +186,7 @@ function tick(now){
  if(document.hidden)return;
  refreshLock();dice.update(now);effects.update(now);
  const notice=document.getElementById('cityTransaction');if(Number(notice.dataset.expires||0)<now&&notice.textContent)notice.textContent='';
- environment?.update(now,reduced());
+ environment?.update(now,reduced());festival?.update(now,reduced());
  for(const plot of plots){plot.developments.update(now,reduced());plot.landmark.update(now,plot.space.index===selectedIndex,reduced());}
  if(walk&&now>=walk.start){
    dice.hide();
@@ -202,7 +204,19 @@ function tick(now){
  for(const plot of plots){const highlight=plot.space.index===selectedIndex;plot.base.material.emissive.setHex(highlight?0x68521a:0);plot.base.material.emissiveIntensity=highlight?(reduced()?.5:.45+.2*Math.sin(now*.006)):0;plot.label.classList.toggle('city-label-selected',highlight);}
  controls.update();camera.updateMatrixWorld();
  const w=host.clientWidth,h=host.clientHeight,point=new THREE.Vector3();
- for(const p of plots){point.set(p.root.position.x,2.1,p.root.position.z).project(camera);p.label.hidden=point.z>1||point.z< -1||Math.abs(point.x)>1||Math.abs(point.y)>1;p.label.style.transform='translate('+((point.x+1)*w/2)+'px,'+((1-point.y)*h/2)+'px) translate(-50%,-50%)';}
+ const current=lastState?.players[lastState.turn]?.position;
+ const candidates=[];
+ for(const p of plots){
+   point.set(p.root.position.x,2.1,p.root.position.z).project(camera);
+   const x=(point.x+1)*w/2,y=(1-point.y)*h/2;
+   if(point.z>1||point.z< -1||Math.abs(point.x)>1||Math.abs(point.y)>1)continue;
+   const priority=p.space.index===selectedIndex?3:p.space.index===current?2:p.space.price?1:0;
+   const width=w<600?100:145,height=30;
+   if(x<width/2||x>w-width/2||y<Math.min(160,h*.25)||y>h*.69)continue;
+   candidates.push({index:p.space.index,x,y,width,height,depth:point.z,priority});
+ }
+ const shown=chooseLabels(candidates,w<600?8:18);
+ for(const p of plots){const c=candidates.find(c=>c.index===p.space.index);p.label.hidden=!shown.has(p.space.index);if(c&&shown.has(p.space.index))p.label.style.transform='translate('+c.x+'px,'+c.y+'px) translate(-50%,-50%)';}
  renderer.render(scene,camera);
 }
 function open(){
@@ -215,6 +229,7 @@ function open(){
    lighting=createCityLighting(THREE,scene,renderer);
    box(36,.5,36,0x395944,0,-.25,0,scene);box(28,.1,28,0x708c68,0,.02,0,scene);
    environment=buildCityEnvironment(THREE,scene);
+   festival=buildFestival(THREE,scene);host.dataset.festival='ready';
    for(const space of DATA.spaces)plots.push(createPlot(space));
    renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();close();toggle.textContent='3D unavailable';toggle.disabled=true;});
    observer=new ResizeObserver(resize);observer.observe(host);
@@ -225,6 +240,9 @@ function close(){active=false;finishCinematic();cancelAnimationFrame(frame);walk
 toggle.addEventListener('click',()=>{if(active){close();return;}try{open();}catch(error){close();title.textContent='3D is unavailable on this device';toggle.textContent='3D unavailable';toggle.disabled=true;console.warn('3D renderer unavailable',error);}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){finishCinematic();walk=null;arrival=null;dice?.hide();}else if(active)sync(Game.state);});
 document.getElementById('cityLighting').addEventListener('click',()=>{if(!lighting)return;const next=cityLightingModes[(cityLightingModes.indexOf(lighting.mode)+1)%cityLightingModes.length];lighting.apply(next);host.dataset.lighting=next;document.getElementById('cityLighting').textContent='Lighting: '+next;});
+const locationPicker=document.getElementById('cityLocationPicker');
+for(const space of DATA.spaces){const option=document.createElement('option');option.value=String(space.index);option.textContent=space.name+(space.price?' · '+money(space.price):'');locationPicker.append(option);}
+locationPicker.addEventListener('change',()=>{if(locationPicker.value!=='')focusPlot(Number(locationPicker.value));});
 document.getElementById('cityExit').addEventListener('click',close);
 document.getElementById('cityDetails').addEventListener('click',()=>{const details=document.querySelector('.city-deed');if(details)details.open=!details.open;});
 overview.addEventListener('click',()=>{resetCamera();updateHud(lastState);});follow.addEventListener('click',()=>{const p=Game.state?.players[Game.state.turn];if(p){focusPlot(p.position);following=true;}});
