@@ -262,3 +262,12 @@ button,.mobile-game-dock a,.mobile-game-dock button{min-height:44px}
 
 .deck-reveal-label{font-size:.7rem;color:#f5df9b;letter-spacing:.08em;text-transform:uppercase}
 .deck-original-art{display:block;width:min(100%,220px);height:auto;margin:.5rem auto;border-radius:.5rem}
+
+/* Player portfolio: compact, state-driven economic dashboard. */
+.portfolio-location{font-size:.8rem;overflow-wrap:anywhere}
+.portfolio-stats{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3rem .6rem;margin:.65rem 0;font-size:.8rem}
+.portfolio-stats dt{opacity:.85}.portfolio-stats dd{margin:0;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.portfolio-holdings summary{cursor:pointer;padding:.6rem 0;min-height:44px;font-size:.85rem;font-weight:700}
+.portfolio-holding-list{list-style:none;padding:0;margin:0;display:grid;gap:.4rem}
+.portfolio-holding-list li{display:flex;align-items:center;justify-content:space-between;gap:.4rem;font-size:.72rem;min-width:0}
+.portfolio-deed-link{border-left:5px solid var(--holding-color,#c8a64b);min-height:44px;max-width:70%;white-space:normal;overflow-wrap:anywhere;text-align:left}
