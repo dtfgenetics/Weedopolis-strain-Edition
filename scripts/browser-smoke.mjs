@@ -41,6 +41,25 @@ try{
     assert.equal(await page.locator('.city-label[data-city-index="1"]').textContent(),'Acapulco Gold · 60 BB');
     assert.equal(await page.locator('#cityViewport canvas').evaluate(c=>!!c.getContext('webgl2')),true);
     await page.locator('#cityTurnActions button').getByText('Roll Dice',{exact:true}).waitFor({state:'visible'});
+    // Exercise real auction inputs in the 3D viewport with a controlled landing.
+    await page.evaluate(()=>{
+      const g=window.WeedopolisGame;
+      g.currentPlayer().position=1;
+      g.resolveLanding(g.currentPlayer());
+    });
+    await page.locator('#cityTurnActions button').getByText('Send to Auction',{exact:true}).click();
+    const bid=page.locator('.city-auction-fields input').first();
+    await bid.fill('60.5');
+    await page.locator('#cityTurnActions button').getByText('Resolve Auction',{exact:true}).click();
+    assert.match(await page.locator('#cityTurnActions [role="status"]').textContent(),/whole-number/);
+    assert.equal(await page.evaluate(()=>window.WeedopolisGame.state.phase),'auction');
+    await bid.fill('1000');
+    await page.locator('#cityTurnActions button').getByText('Resolve Auction',{exact:true}).click();
+    assert.equal(await page.evaluate(()=>window.WeedopolisGame.state.spaces[1].owner),0);
+    assert.equal(await page.evaluate(()=>window.WeedopolisGame.state.players[0].money),500);
+    // Reset via the same engine entry point so the existing smoke scenario remains independent.
+    await page.evaluate(()=>window.WeedopolisGame.newGame(['Player 1','Computer 1','Computer 2'],{computerSeats:[1,2]}));
+    console.log('PASS Weedopolis native city auction '+viewport.width+'x'+viewport.height);
     await page.locator('#cityOverview').click();
     await page.locator('#cityExit').click();
     assert.equal(await page.locator('#cityViewport').isVisible(),false);
