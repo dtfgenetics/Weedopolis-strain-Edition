@@ -19,8 +19,10 @@ function run(seed, seats) {
   const cap = 3000;
   let steps = 0;
   let turns = 0;
+  let trades = 0;
   while (game.state.phase !== 'finished' && steps < cap) {
     const before = game.state.turn;
+    if (game.computerDecision()?.type === 'trade') trades++;
     assert.ok(game.stepComputer(), 'Unsupported phase: '+game.state.phase+' seed '+seed);
     steps++;
     if (before !== game.state.turn) turns++;
@@ -40,7 +42,7 @@ function run(seed, seats) {
   const finished = state.phase === 'finished';
   const active = game.activePlayers();
   if (finished) assert.ok(active.length <= 1, 'Invalid winner count');
-  return {seed,seats,steps,turns,finished,winner:finished ? active[0]?.id ?? null : null,balances:state.players.map(p=>p.money),randomState:state.seedState};
+  return {seed,seats,steps,turns,trades,finished,winner:finished ? active[0]?.id ?? null : null,balances:state.players.map(p=>p.money),randomState:state.seedState};
 }
 
 const results = [];
