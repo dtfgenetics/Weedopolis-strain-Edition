@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {createLobbySession} from '../src/games/weedopolis/multiplayer/wordpress-lobby-session.js';
+const store=new Map(),storage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+const calls=[];let reject=false;
+const fetchImpl=async(url,options)=>{calls.push({url,options});const create=url.endsWith('/rooms');const join=url.endsWith('/join');const payload=create||join?{room:{invite_code:'ABC123'},player:{player_id:'p1',player_token:'secret'}}:{room:{status:'lobby'},state:{state_version:1},players:[{player_id:'p1',ready:1}]};return {ok:!reject,status:reject?403:200,json:async()=>reject?{message:'denied'}:payload};};
+const session=createLobbySession({storage,fetchImpl});
+await session.create('Host',4);assert.equal(JSON.parse(calls[0].options.body).maxPlayers,4);
+assert.equal(calls[0].options.headers['X-Weedopolis-Token'],undefined);
+await session.ready(true);assert.equal(calls.at(-1).options.headers['X-Weedopolis-Token'],'secret');assert.ok(!calls.at(-1).url.includes('secret'));
+assert.equal(calls.at(-1).url,'/wp-json/weedopolis/v1/rooms/ABC123/ready');
+session.disconnect();await session.restore('abc123');assert.equal(calls.at(-1).options.headers['X-Weedopolis-Player'],'p1');
+await session.start();assert.ok(calls.at(-1).url.endsWith('/start'));
+reject=true;await assert.rejects(session.restore('ABC123'),/denied/);assert.equal(store.size,0);
+reject=false;await session.join('abc123','Guest');assert.ok(calls.at(-1).url.endsWith('/ABC123/join'));
+session.forget();assert.equal(store.size,0);
+await assert.rejects(session.join('../bad','Guest'),/Invalid invite code/);
+console.log('PASS WordPress lobby session credentials, readiness, reconnect and rejection');
