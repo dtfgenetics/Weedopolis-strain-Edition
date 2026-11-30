@@ -1,3 +1,4 @@
+import { buildSignatureArchitecture } from './city-signature-architecture.js';
 // Original procedural Strain City architecture. All dimensions are in board units.
 export const profiles={
  'Acapulco Gold':['estate',0xc39b42,0xf4db88],
@@ -25,7 +26,8 @@ export const profiles={
 };
 export function buildLocation(THREE,root,space){
  const [kind,color,accent]=profiles[space.name]||[space.type,space.color||0x92a58a,0xf2d888];
- const material=c=>new THREE.MeshStandardMaterial({color:c,roughness:.72});
+ const materials=new Map();
+ const material=c=>{if(!materials.has(c))materials.set(c,new THREE.MeshStandardMaterial({color:c,roughness:.72}));return materials.get(c);};
  const add=(g,c,x,y,z)=>{const m=new THREE.Mesh(g,material(c));m.position.set(x,y,z);root.add(m);return m;};
  const box=(w,h,d,c,x,y,z)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z);
  const cyl=(a,b,h,c,x,y,z,n=12)=>add(new THREE.CylinderGeometry(a,b,h,n),c,x,y,z);
@@ -47,5 +49,6 @@ export function buildLocation(THREE,root,space){
  case 'corner':box(1.45,.45,1.24,color,0,.55,0);for(const x of [-.58,.58])cyl(.1,.13,1.0,accent,x,.85,0);box(1.5,.16,.3,accent,0,1.4,0);break;
  default:box(1.25,.65,1.05,color,0,.65,0);box(.94,.36,.1,accent,0,1.06,.42);
  }
+ buildSignatureArchitecture(THREE,root,space.name,color,accent);
  return kind;
 }
