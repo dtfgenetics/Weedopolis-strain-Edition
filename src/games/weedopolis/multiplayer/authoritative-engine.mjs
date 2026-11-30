@@ -44,7 +44,7 @@ export function applyAction(match,memberId,expectedVersion,action){
  requireRule(seat>=0,'member','Not a room member');
  requireRule(action&&typeof action==='object'&&!Array.isArray(action)&&typeof action.type==='string','action','Invalid action');
  const next=copy(match),g=runtime();g.state=next.game;const s=g.state,p=s.players[seat];
- requireRule(!p.bankrupt&&s.phase!=='finished','phase','Player or game inactive');
+ requireRule(s.phase!=='finished'&&(!p.bankrupt||(action.type==='end'&&s.turn===seat&&s.phase==='end')),'phase','Player or game inactive');
  const ownTurn=()=>requireRule(s.turn===seat,'turn','Not your turn');
  const phase=(...values)=>requireRule(values.includes(s.phase),'phase','Action unavailable in current phase');
  const noPending=()=>requireRule(!next.offer&&!next.auction,'pending','Resolve pending action first');
@@ -81,5 +81,19 @@ export function applyAction(match,memberId,expectedVersion,action){
    default:fail('action','Unsupported action');
   }
  }
+ next.game=copy(g.state);next.version++;return next;
+}
+
+/** Trusted timeout transition. Never exposed as a client action. */
+export function expirePending(match){
+ const next=copy(match),g=runtime();g.state=next.game;
+ if(next.offer){next.offer=null;g.log('Trade offer expired. No assets transferred.');}
+ else if(next.auction){g.auctionCurrent(next.auction.bids);next.auction=null;g.log('Auction deadline reached; missing bids passed.');}
+ else if(g.state.phase==='roll'){
+  if(g.currentPlayer().bankrupt){g.nextTurn();}else{g.log('Turn deadline reached; dice rolled automatically.');g.rollDice();}
+ }
+ else if(g.state.phase==='action'&&g.state.pending?.type==='buy'){g.declineCurrent();next.auction={bids:{}};g.log('Purchase deadline reached; property sent to auction.');}
+ else if(g.state.phase==='end'){g.log('Turn deadline reached; moving to next player.');g.nextTurn();}
+ else return match;
  next.game=copy(g.state);next.version++;return next;
 }

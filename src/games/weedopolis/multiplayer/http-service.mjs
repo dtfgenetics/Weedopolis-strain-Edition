@@ -1,8 +1,8 @@
 import http from 'node:http';
 import {createFileRoomStore} from './file-room-store.mjs';
 import {createRoomService} from './room-service.mjs';
-export function createMultiplayerServer({directory,origin}){
- const rooms=createRoomService(createFileRoomStore(directory));
+export function createMultiplayerServer({directory,origin,roomOptions}){
+ const rooms=createRoomService(createFileRoomStore(directory),roomOptions);
  const rate=new Map();
  const server=http.createServer(async(req,res)=>{
   const send=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...(origin&&req.headers.origin===origin?{'Access-Control-Allow-Origin':origin,'Vary':'Origin'}:{})});res.end(JSON.stringify(value));};
@@ -20,6 +20,7 @@ export function createMultiplayerServer({directory,origin}){
    if(req.method==='POST'&&action==='join')return send(201,await rooms.join(code,body.name));
    if(req.method==='GET'&&code&&!action)return send(200,await rooms.read(code,id,token));
    if(req.method==='POST'&&action==='ready')return send(200,await rooms.ready(code,id,token,body.version,body.ready));
+   if(req.method==='POST'&&action==='leave')return send(200,await rooms.leave(code,id,token,body.version));
    if(req.method==='POST'&&action==='start')return send(200,await rooms.start(code,id,token,body.version));
    if(req.method==='POST'&&action==='action')return send(200,await rooms.action(code,id,token,body.version,body.action));
    return send(404,{error:'Not found'});

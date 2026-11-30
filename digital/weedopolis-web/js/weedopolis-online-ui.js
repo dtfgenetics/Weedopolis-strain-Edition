@@ -9,6 +9,7 @@ function accept(room,id){
  if(!room){restoreLocal();entry.hidden=false;controls.hidden=true;roster.replaceChildren();return;}
  entry.hidden=true;controls.hidden=false;const me=room.members.find(m=>m.id===id);roster.replaceChildren(...room.members.map(m=>{const li=document.createElement('li');li.textContent=m.name+(m.id===room.host?' (Host)':'')+(m.id===id?' (You)':'')+(m.ready?' · Ready':' · Waiting');return li;}));
  document.getElementById('onlineInvite').textContent=room.code;
+ document.getElementById('onlineLeave').textContent=room.match?'Disconnect (resume later)':'Leave lobby';
  document.getElementById('onlineReady').hidden=Boolean(room.match);document.getElementById('onlineReady').textContent=me?.ready?'Not ready':'Ready';
  document.getElementById('onlineStart').hidden=Boolean(room.match)||room.host!==id;document.getElementById('onlineStart').disabled=room.members.length<2||!room.members.every(m=>m.ready);
  if(!active){localState=Game.state;active=true;Game.state=null;redraw();}
@@ -18,7 +19,7 @@ function accept(room,id){
 const perform=async fn=>{try{await fn();}catch(e){message(e.message);}};
 function dispatch(action){if(!active||!match)return Promise.reject(Error('Online match not started'));if(client.busy)return Promise.reject(Error('Wait for server response'));return client.mutate('action',{action});}
 Game.onlineActive=()=>active;
-Game.onlineCanAct=()=>!active||Boolean(match&&seat===Game.state?.turn&&!match.offer&&!match.auction&&!Game.state.players[seat]?.bankrupt&&Game.state.phase!=='finished');
+Game.onlineCanAct=()=>!active||Boolean(match&&seat===Game.state?.turn&&!match.offer&&!match.auction&&(!Game.state.players[seat]?.bankrupt||Game.state.phase==='end')&&Game.state.phase!=='finished');
 Game.onlineSeat=()=>seat;
 Game.onlineSubmit=action=>perform(()=>dispatch(action));
 Game.onlineSpecial=function(container){
@@ -26,6 +27,7 @@ Game.onlineSpecial=function(container){
  const add=(label,fn,disabled=false)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.onclick=fn;container.append(b);};
  const text=document.createElement('p');text.dataset.onlineStatus='';text.setAttribute('role','status');text.textContent=status.textContent;container.append(text);
  const s=Game.state;
+ const deadline=client.room?.deadlineAt;if(deadline){const p=document.createElement('p');p.textContent='Action deadline: '+new Date(deadline).toLocaleTimeString();container.append(p);}
  if(match.offer){const o=match.offer,p=document.createElement('p');const asset=i=>i==null?'No property':s.spaces[i]?.name;p.textContent=s.players[o.fromPlayerId].name+' offers '+asset(o.offerSpaceIndex)+' + '+o.offerCash+' BB for '+asset(o.requestSpaceIndex)+' + '+o.requestCash+' BB from '+s.players[o.targetPlayerId].name;container.append(p);if(seat===o.fromPlayerId)add('Cancel online offer',()=>Game.onlineSubmit({type:'cancelTrade',offerId:o.id}));if(seat===o.targetPlayerId){add('Accept online offer',()=>Game.onlineSubmit({type:'respondTrade',offerId:o.id,accept:true}));add('Decline online offer',()=>Game.onlineSubmit({type:'respondTrade',offerId:o.id,accept:false}));}return true;}
  if(match.auction){const p=document.createElement('p');p.textContent='Sealed auction · '+match.auction.submitted.length+' bids submitted';container.append(p);if(!match.auction.submitted.includes(seat)&&!s.players[seat]?.bankrupt){const input=document.createElement('input');input.type='number';input.min='0';input.max=String(Math.max(0,s.players[seat].money));input.step='1';input.value='0';input.setAttribute('aria-label','Your online auction bid');container.append(input);add('Submit my bid',()=>{const amount=Number(input.value);if(!Number.isSafeInteger(amount)||amount<0||amount>s.players[seat].money){message('Enter a valid whole-number bid');return;}Game.onlineSubmit({type:'bid',amount});});}return true;}
  if(seat!==s.turn&&s.phase!=='finished'){const p=document.createElement('p');p.textContent='Waiting for '+s.players[s.turn].name;container.append(p);return true;}
@@ -43,5 +45,6 @@ document.getElementById('onlineCreate').onclick=()=>perform(()=>client.create(na
 document.getElementById('onlineJoin').onclick=()=>perform(()=>client.join(codeInput.value,nameInput.value));
 document.getElementById('onlineReady').onclick=()=>perform(()=>client.mutate('ready',{ready:!client.room.members.find(m=>m.id===client.id).ready}));
 document.getElementById('onlineStart').onclick=()=>perform(()=>client.mutate('start'));
-document.getElementById('onlineLeave').onclick=()=>client.disconnect();
+document.getElementById('onlineLeave').onclick=()=>perform(async()=>{if(client.room.match){client.suspend();return;}await client.mutate('leave');client.disconnect();});
+document.getElementById('onlineResume').onclick=()=>perform(async()=>{if(!await client.restore())message('No saved online session');});
 document.getElementById('onlineCopy').onclick=()=>perform(async()=>{const url=new URL(location.href);url.searchParams.set('game',client.room.code);await navigator.clipboard.writeText(url.href);message('Invitation copied');});

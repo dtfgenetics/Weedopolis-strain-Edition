@@ -21,6 +21,7 @@ export function createOnlineClient({base,fetchImpl=globalThis.fetch,storage,onSn
   join(code,name){return enter('/rooms/'+codeOf(code)+'/join',{name});},
   async restore(inviteCode){let stored;try{stored=JSON.parse(storage?.getItem(key)||'null');}catch{}if(!stored?.id||!stored?.token||(inviteCode&&codeOf(inviteCode)!==stored.code))return null;stop();credentials={...stored,code:codeOf(stored.code)};const session=epoch;try{accept(await request('/rooms/'+credentials.code),session);if(session===epoch)poll(session);return room;}catch(e){if(session===epoch){stop();if([403,404,410].includes(e.status))clear();}throw e;}},
   async mutate(type,payload={}){if(!room||busy)throw Error('Wait for the current request');const session=epoch;busy=true;try{const result=await request('/rooms/'+credentials.code+'/'+type,{...payload,version:room.version});accept(result,session);return result;}catch(e){if(session===epoch&&e.status===409){try{accept(await request('/rooms/'+credentials.code),session);}catch{}}throw e;}finally{if(session===epoch)busy=false;}},
+  suspend(){stop();onSnapshot(null,null);onStatus('Disconnected. Resume to return to your match.');},
   disconnect(){stop();clear();onSnapshot(null,null);onStatus('Offline');}
  };
 }

@@ -12,7 +12,7 @@
     "validate:production": "node scripts/validate-production-surface.mjs",
     "check:preview": "node scripts/validate-playable-preview.mjs && node scripts/validate-mobile-turn-dock.mjs && node scripts/validate-storage-safety.mjs",
     "build:preview": "node scripts/build-production-preview.mjs",
-    "check:online": "node scripts/validate-online-multiplayer.mjs && node scripts/test-authoritative-engine.mjs && node scripts/test-multiplayer-service.mjs && node scripts/test-online-client.mjs",
+    "check:online": "node scripts/validate-online-multiplayer.mjs && node scripts/test-authoritative-engine.mjs && node scripts/test-multiplayer-service.mjs && node scripts/test-online-client.mjs && node scripts/test-multiplayer-deadlines.mjs",
     "check:wordpress": "node scripts/validate-wordpress-multiplayer.mjs && node scripts/test-wordpress-lobby-client.mjs",
     "validate": "npm run validate:data && npm run validate:engine && npm run validate:regressions && npm run validate:ui && npm run validate:controller && npm run validate:decks && npm run validate:production && npm run simulate:matches && npm run validate:city",
     "validate:regressions": "node scripts/validate-gameplay-regressions.mjs",
