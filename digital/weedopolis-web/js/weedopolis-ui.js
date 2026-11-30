@@ -387,6 +387,7 @@ window.addEventListener('DOMContentLoaded', function () {
 
     const actions = makeElement('div', 'action-row');
 
+    if (Game.onlineSpecial?.(turn)) { return; }
     if (state.humanTrade) {
       const offer = state.humanTrade;
       const target = state.players[offer.targetPlayerId];
@@ -491,6 +492,7 @@ window.addEventListener('DOMContentLoaded', function () {
       manage.appendChild(focusCard);
     }
 
+    if (Game.onlineActive?.() && !Game.onlineCanAct()) return;
     const owned = state.spaces.filter(function (space) { return space.owner === player.id; });
     if (owned.length === 0) {
       manage.appendChild(makeElement('p', 'empty-state', player.name + ' does not own any spaces yet.'));
@@ -537,7 +539,7 @@ window.addEventListener('DOMContentLoaded', function () {
   function syncTopControls(state) {
     const player = state && state.players ? state.players[state.turn] : null;
     currentBalance.textContent = Number(player ? player.money : DATA.startMoney).toLocaleString();
-    const canRoll = Boolean(state && state.phase === 'roll' && player && !player.bankrupt && !player.computer);
+    const canRoll = Boolean((!Game.onlineActive?.() || Game.onlineCanAct()) && state && state.phase === 'roll' && player && !player.bankrupt && !player.computer);
     mobileRollButton.disabled = !canRoll;
     mobileRollButton.setAttribute('aria-disabled', String(!canRoll));
   }

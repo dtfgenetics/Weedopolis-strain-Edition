@@ -66,7 +66,7 @@ function updateHud(state,index){
    else{rows.push(['One utility',DATA.utilityMultipliers.one+' × roll basis'],['Both utilities',DATA.utilityMultipliers.both+' × roll basis'],['Roll basis','Greater of dice total or 7']);}
    const list=document.createElement('dl');for(const [k,v] of rows){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;list.append(dt,dd);}details.append(list);panel.append(details);
  }
- if(current&&!current.computer&&!current.bankrupt&&!state.humanTrade&&['roll','end'].includes(state.phase)){
+ if(current&&(!Game.onlineActive?.()||Game.onlineCanAct())&&!current.computer&&!current.bankrupt&&!state.humanTrade&&['roll','end'].includes(state.phase)){
    const owned=state.spaces.filter(s=>s.owner===current.id);
    if(owned.length){
      const select=document.createElement('select');select.setAttribute('aria-label','Manage owned property');
@@ -97,6 +97,7 @@ function updateHud(state,index){
    const receive=[offer.requestSpaceIndex==null?null:state.spaces[offer.requestSpaceIndex]?.name,offer.requestCash?money(offer.requestCash):null].filter(Boolean).join(' + ')||'Nothing';
    const message=document.createElement('p');message.textContent=current.name+' offers '+give+' for '+receive+'.';actions.append(message);
  }
+ if(Game.onlineSpecial?.(actions))return;
  if(state?.phase==='auction'&&state.pending?.type==='buy'){
    const lot=state.spaces[state.pending.spaceIndex];
    const heading=document.createElement('strong');heading.textContent='Auction · '+lot.name+' · '+money(lot.price);actions.append(heading);
