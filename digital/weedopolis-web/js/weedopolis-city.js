@@ -6,7 +6,7 @@ import { makeDice } from './city-dice.js';
 import { buildCityEnvironment } from './city-environment.js';
 import { createDevelopment } from './city-development.js';
 import { decorateLandmark, landmarks } from './city-landmarks.js';
-import { createCharacter, characterNames } from './city-characters.js';
+import { createCharacter, characterNames ,poseCharacter} from './city-characters.js';
 import { createCityEffects } from './city-effects.js';
 import { createCityLighting, cityLightingModes } from './city-lighting.js';
 import { chooseLabels } from './city-label-layout.js';
@@ -192,11 +192,11 @@ function tick(now){
  if(walk&&now>=walk.start){
    dice.hide();
    const a=actors.get(walk.id),t=Math.min(1,(now-walk.start)/walk.duration),p=sampleRoute(walk.points,t);
-   a.root.position.set(p.x,.23,p.z);a.root.rotation.y=p.yaw;a.body.position.y=Math.abs(Math.sin(now*.018))*.045;
-   const gait=Math.sin(now*.018)*.55*(1-t*.25);a.legs.forEach((l,i)=>l.rotation.x=gait*(i?1:-1));a.arms.forEach((l,i)=>l.rotation.x=-gait*(i?1:-1));
+   a.root.position.set(p.x,.23,p.z);a.root.rotation.y=p.yaw;poseCharacter(a,'walk',now-walk.start,reduced());
    if(following){const target=new THREE.Vector3(p.x,1,p.z);const delta=target.clone().sub(controls.target).multiplyScalar(.12);controls.target.add(delta);camera.position.add(delta);}
-   if(t===1){const destination=walk.destination;a.legs.forEach(l=>l.rotation.x=0);a.arms.forEach(l=>l.rotation.x=0);a.body.position.y=0;walk=null;sync(lastState);if(following)focusPlot(destination);else finishCinematic();}
+   if(t===1){const destination=walk.destination;poseCharacter(a,'idle',0,true);walk=null;sync(lastState);if(following)focusPlot(destination);else finishCinematic();}
  }
+ for(const [id,a] of actors){if(!a.root.visible||walk?.id===id)continue;poseCharacter(a,lastState?.phase==='finished'?'victory':'idle',now+id*170,reduced());}
  if(arrival&&!walk){
    const t=arrival.duration===0?1:Math.min(1,(now-arrival.start)/arrival.duration),e=t*t*(3-2*t);
    camera.position.lerpVectors(arrival.from,arrival.to,e);controls.target.lerpVectors(arrival.targetFrom,arrival.targetTo,e);
@@ -237,7 +237,7 @@ function open(){
  }
  host.hidden=false;host.dataset.lighting=lighting.mode;document.body.classList.add('city-open');active=true;toggle.textContent='Exit 3D';toggle.setAttribute('aria-pressed','true');resetCamera();previousMovement=lastState?.lastMovement;previousRoll=Game.state?.rollSequence||0;sync(Game.state);resize();frame=requestAnimationFrame(tick);
 }
-function close(){active=false;finishCinematic();cancelAnimationFrame(frame);walk=null;arrival=null;dice?.hide();effects?.clear();document.getElementById('cityTransaction').textContent='';host.hidden=true;document.body.classList.remove('city-open');toggle.textContent='3D City';toggle.setAttribute('aria-pressed','false');}
+function close(){active=false;finishCinematic();cancelAnimationFrame(frame);walk=null;arrival=null;for(const a of actors.values())poseCharacter(a,'idle',0,true);dice?.hide();effects?.clear();document.getElementById('cityTransaction').textContent='';host.hidden=true;document.body.classList.remove('city-open');toggle.textContent='3D City';toggle.setAttribute('aria-pressed','false');}
 toggle.addEventListener('click',()=>{if(active){close();return;}try{open();}catch(error){close();title.textContent='3D is unavailable on this device';toggle.textContent='3D unavailable';toggle.disabled=true;console.warn('3D renderer unavailable',error);}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){finishCinematic();walk=null;arrival=null;dice?.hide();}else if(active)sync(Game.state);});
 document.getElementById('cityLighting').addEventListener('click',()=>{if(!lighting)return;const next=cityLightingModes[(cityLightingModes.indexOf(lighting.mode)+1)%cityLightingModes.length];lighting.apply(next);host.dataset.lighting=next;document.getElementById('cityLighting').textContent='Lighting: '+next;});
