@@ -11,14 +11,14 @@ function accept(room,id){
  document.getElementById('onlineInvite').textContent=room.code;
  document.getElementById('onlineReady').hidden=Boolean(room.match);document.getElementById('onlineReady').textContent=me?.ready?'Not ready':'Ready';
  document.getElementById('onlineStart').hidden=Boolean(room.match)||room.host!==id;document.getElementById('onlineStart').disabled=room.members.length<2||!room.members.every(m=>m.ready);
- if(!active){localState=Game.state;active=true;}
+ if(!active){localState=Game.state;active=true;Game.state=null;redraw();}
  document.getElementById('startGameBtn').disabled=true;document.getElementById('loadGameBtn').disabled=true;document.getElementById('newGameTopBtn').disabled=true;
  if(room.match&&room.match.version!==lastVersion){seat=room.match.seats.indexOf(id);match=room.match;lastVersion=match.version;const next=structuredClone(match.game);if(Game.state&&Game.state.rollSequence===next.rollSequence&&JSON.stringify(Game.state.lastMovement)===JSON.stringify(next.lastMovement))next.lastMovement=Game.state.lastMovement;Game.state=next;redraw();}
 }
 const perform=async fn=>{try{await fn();}catch(e){message(e.message);}};
 function dispatch(action){if(!active||!match)return Promise.reject(Error('Online match not started'));if(client.busy)return Promise.reject(Error('Wait for server response'));return client.mutate('action',{action});}
 Game.onlineActive=()=>active;
-Game.onlineCanAct=()=>!active||Boolean(match&&seat===Game.state?.turn&&!match.offer&&!match.auction);
+Game.onlineCanAct=()=>!active||Boolean(match&&seat===Game.state?.turn&&!match.offer&&!match.auction&&!Game.state.players[seat]?.bankrupt&&Game.state.phase!=='finished');
 Game.onlineSeat=()=>seat;
 Game.onlineSubmit=action=>perform(()=>dispatch(action));
 Game.onlineSpecial=function(container){
@@ -26,7 +26,7 @@ Game.onlineSpecial=function(container){
  const add=(label,fn,disabled=false)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.onclick=fn;container.append(b);};
  const text=document.createElement('p');text.dataset.onlineStatus='';text.setAttribute('role','status');text.textContent=status.textContent;container.append(text);
  const s=Game.state;
- if(match.offer){const o=match.offer,p=document.createElement('p');const asset=i=>i==null?'No property':s.spaces[i]?.name;p.textContent=s.players[o.fromPlayerId].name+' offers '+asset(o.offerSpaceIndex)+' + '+o.offerCash+' BB for '+asset(o.requestSpaceIndex)+' + '+o.requestCash+' BB from '+s.players[o.targetPlayerId].name;container.append(p);if(seat===o.targetPlayerId){add('Accept online offer',()=>Game.onlineSubmit({type:'respondTrade',offerId:o.id,accept:true}));add('Decline online offer',()=>Game.onlineSubmit({type:'respondTrade',offerId:o.id,accept:false}));}return true;}
+ if(match.offer){const o=match.offer,p=document.createElement('p');const asset=i=>i==null?'No property':s.spaces[i]?.name;p.textContent=s.players[o.fromPlayerId].name+' offers '+asset(o.offerSpaceIndex)+' + '+o.offerCash+' BB for '+asset(o.requestSpaceIndex)+' + '+o.requestCash+' BB from '+s.players[o.targetPlayerId].name;container.append(p);if(seat===o.fromPlayerId)add('Cancel online offer',()=>Game.onlineSubmit({type:'cancelTrade',offerId:o.id}));if(seat===o.targetPlayerId){add('Accept online offer',()=>Game.onlineSubmit({type:'respondTrade',offerId:o.id,accept:true}));add('Decline online offer',()=>Game.onlineSubmit({type:'respondTrade',offerId:o.id,accept:false}));}return true;}
  if(match.auction){const p=document.createElement('p');p.textContent='Sealed auction · '+match.auction.submitted.length+' bids submitted';container.append(p);if(!match.auction.submitted.includes(seat)&&!s.players[seat]?.bankrupt){const input=document.createElement('input');input.type='number';input.min='0';input.max=String(Math.max(0,s.players[seat].money));input.step='1';input.value='0';input.setAttribute('aria-label','Your online auction bid');container.append(input);add('Submit my bid',()=>{const amount=Number(input.value);if(!Number.isSafeInteger(amount)||amount<0||amount>s.players[seat].money){message('Enter a valid whole-number bid');return;}Game.onlineSubmit({type:'bid',amount});});}return true;}
  if(seat!==s.turn&&s.phase!=='finished'){const p=document.createElement('p');p.textContent='Waiting for '+s.players[s.turn].name;container.append(p);return true;}
  return false;
@@ -34,10 +34,10 @@ Game.onlineSpecial=function(container){
 for(const [method,type] of Object.entries({rollDice:'roll',buyCurrent:'buy',declineCurrent:'decline',nextTurn:'end',payToLeaveJail:'release',upgrade:'upgrade',mortgage:'mortgage',unmortgage:'unmortgage'}))Game[method]=function(...args){if(!active)return original[method].apply(this,args);if(!Game.onlineCanAct())return message('Wait for your turn');Game.onlineSubmit({type,...(args.length?{index:args[0]}:{})});};
 for(const method of ['save','clearSave','newGame','auctionCurrent','respondHumanTrade'])Game[method]=function(...args){if(!active)return original[method].apply(this,args);};
 Game.load=function(...args){return active?false:original.load.apply(this,args);};
-Game.trade=function(terms){if(!active)return original.trade.call(this,terms);if(!Game.onlineCanAct())return {ok:false,reason:'Wait for your turn'};Game.onlineSubmit({type:'offerTrade',...terms,offerSpaceIndex:terms.offerSpaceIndex===''?null:Number(terms.offerSpaceIndex),requestSpaceIndex:terms.requestSpaceIndex===''?null:Number(terms.requestSpaceIndex)});return {ok:true};};
+Game.trade=function(terms){if(!active)return original.trade.call(this,terms);if(!Game.onlineCanAct())return {ok:false,reason:'Wait for your turn'};Game.onlineSubmit({type:'offerTrade',...terms,offerSpaceIndex:terms.offerSpaceIndex===''||terms.offerSpaceIndex==null?null:Number(terms.offerSpaceIndex),requestSpaceIndex:terms.requestSpaceIndex===''||terms.requestSpaceIndex==null?null:Number(terms.requestSpaceIndex)});return {ok:true};};
 // The deployment must explicitly configure the endpoint. Never guess a live service.
 const endpoint=document.querySelector('meta[name="weedopolis-multiplayer-endpoint"]')?.content;
-if(endpoint){try{client=createOnlineClient({base:endpoint,storage:window.localStorage,onSnapshot:accept,onStatus:message});panel.hidden=false;const invite=new URLSearchParams(location.search).get('game');if(invite)codeInput.value=invite;perform(()=>client.restore());}catch(e){message(e.message);}}
+if(endpoint){try{client=createOnlineClient({base:endpoint,storage:(()=>{try{return window.localStorage;}catch{return null;}})(),onSnapshot:accept,onStatus:message});panel.hidden=false;const invite=new URLSearchParams(location.search).get('game');if(invite)codeInput.value=invite;perform(()=>client.restore(invite||undefined));}catch(e){message(e.message);}}
 else{panel.hidden=false;entry.hidden=true;message('Online play is not configured on this deployment. Local play is available.');}
 document.getElementById('onlineCreate').onclick=()=>perform(()=>client.create(nameInput.value,Number(document.getElementById('onlineCapacity').value)));
 document.getElementById('onlineJoin').onclick=()=>perform(()=>client.join(codeInput.value,nameInput.value));

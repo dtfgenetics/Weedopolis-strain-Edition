@@ -54,6 +54,8 @@ export function applyAction(match,memberId,expectedVersion,action){
   requireRule(!Object.hasOwn(next.auction.bids,seat),'duplicate','Bid already submitted');
   next.auction.bids[seat]=amount;
   if(s.players.filter(x=>!x.bankrupt).every(x=>Object.hasOwn(next.auction.bids,x.id))){g.auctionCurrent(next.auction.bids);next.auction=null;}
+ }else if(action.type==='cancelTrade'){
+  exactKeys(action,['type','offerId']);requireRule(next.offer&&next.offer.fromPlayerId===seat&&next.offer.id===action.offerId,'offer','No matching outgoing offer');next.offer=null;
  }else if(action.type==='respondTrade'){
   exactKeys(action,['type','offerId','accept']);requireRule(next.offer&&next.offer.targetPlayerId===seat&&next.offer.id===action.offerId,'offer','No matching offer for player');
   requireRule(typeof action.accept==='boolean','offer','Invalid decision');
@@ -76,7 +78,6 @@ export function applyAction(match,memberId,expectedVersion,action){
     const trial=runtime();trial.state=copy(s);const result=trial.trade(terms);requireRule(result.ok,'trade',result.reason||'Invalid offer');
     next.offer={...terms,id:randomUUID(),fromPlayerId:seat};break;
    }
-   case 'cancelTrade':fail('offer','No pending offer');break;
    default:fail('action','Unsupported action');
   }
  }
