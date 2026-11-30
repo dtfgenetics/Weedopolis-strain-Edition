@@ -1,0 +1,29 @@
+import http from 'node:http';
+import {createFileRoomStore} from './file-room-store.mjs';
+import {createRoomService} from './room-service.mjs';
+export function createMultiplayerServer({directory,origin}){
+ const rooms=createRoomService(createFileRoomStore(directory));
+ const rate=new Map();
+ const server=http.createServer(async(req,res)=>{
+  const send=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...(origin&&req.headers.origin===origin?{'Access-Control-Allow-Origin':origin,'Vary':'Origin'}:{})});res.end(JSON.stringify(value));};
+  try{
+   if(req.headers.origin&&req.headers.origin!==origin)return send(403,{error:'Origin rejected'});
+   if(req.method==='OPTIONS'){res.writeHead(204,{'Access-Control-Allow-Origin':origin||'null','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, X-Weedopolis-Player, X-Weedopolis-Token','Vary':'Origin'});return res.end();}
+   const address=req.socket.remoteAddress||'unknown',now=Date.now();for(const [k,v] of rate)if(v.until<=now)rate.delete(k);
+   const bucket=rate.get(address)||{count:0,until:now+60000};if(++bucket.count>180)return send(429,{error:'Retry later'});rate.set(address,bucket);
+   const url=new URL(req.url,'http://localhost'),parts=url.pathname.split('/').filter(Boolean);
+   if(parts[0]!=='rooms'||parts.length>3)return send(404,{error:'Not found'});
+   let body={};
+   if(req.method==='POST'){if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return send(415,{error:'JSON required'});let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>16384){return send(413,{error:'Request too large'});}chunks.push(chunk);}try{body=JSON.parse(Buffer.concat(chunks));}catch{return send(400,{error:'Invalid JSON'});}if(!body||typeof body!=='object'||Array.isArray(body))return send(400,{error:'Invalid body'});}
+   const [,code,action]=parts,id=req.headers['x-weedopolis-player'],token=req.headers['x-weedopolis-token'];
+   if(req.method==='POST'&&!code)return send(201,await rooms.create(body.name,body.maxPlayers));
+   if(req.method==='POST'&&action==='join')return send(201,await rooms.join(code,body.name));
+   if(req.method==='GET'&&code&&!action)return send(200,await rooms.read(code,id,token));
+   if(req.method==='POST'&&action==='ready')return send(200,await rooms.ready(code,id,token,body.version,body.ready));
+   if(req.method==='POST'&&action==='start')return send(200,await rooms.start(code,id,token,body.version));
+   if(req.method==='POST'&&action==='action')return send(200,await rooms.action(code,id,token,body.version,body.action));
+   return send(404,{error:'Not found'});
+  }catch(e){return send(e.status||500,{error:e.status?e.message:'Server error'});}
+ });
+ server.requestTimeout=15000;server.headersTimeout=10000;return server;
+}
