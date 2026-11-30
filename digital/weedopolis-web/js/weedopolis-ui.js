@@ -670,7 +670,7 @@ window.addEventListener('DOMContentLoaded', function () {
   });
 
   mobileRollButton.addEventListener('click', function () {
-    if (Game.state && Game.state.phase === 'roll' && !Game.currentPlayer()?.computer) Game.rollDice();
+    if (mobileRollButton.dataset.mobileAction === 'roll' && Game.state?.phase === 'roll' && !Game.currentPlayer()?.computer && (!Game.onlineActive?.() || Game.onlineCanAct())) Game.rollDice();
   });
 
   newGameButton.addEventListener('click', function () {

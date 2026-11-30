@@ -19,6 +19,7 @@ try{
  await host.locator('#onlineRoster li').nth(1).waitFor();await host.locator('#onlineReady').click();await guest.waitForFunction(()=>document.getElementById('onlineRoster').textContent.includes('Host (Host) · Ready'));await guest.locator('#onlineReady').click();await host.waitForFunction(()=>!document.getElementById('onlineStart').disabled);await host.locator('#onlineStart').click();
  for(const p of [host,guest])await p.waitForFunction(()=>window.WeedopolisGame.state?.players.length===2);
  assert.equal(await guest.locator('#mobileRollBtn').isDisabled(),true);
+ await guest.evaluate(()=>document.getElementById('mobileRollBtn').dispatchEvent(new MouseEvent('click',{bubbles:true})));assert.equal(await host.evaluate(()=>window.WeedopolisGame.state.rollSequence),0);
  assert.equal(await guest.locator('#mobileRollBtn').getAttribute('data-mobile-action'),'inactive');
  assert.equal(await guest.locator('#mobileRollBtn').getAttribute('aria-disabled'),'true');
  assert.equal(await host.locator('#mobileRollBtn').isDisabled(),false);
