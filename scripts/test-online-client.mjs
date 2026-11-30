@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {createOnlineClient} from '../digital/weedopolis-web/js/weedopolis-online-client.js';
+const code='ABCDEF123456',id='p1',token='secret',calls=[],snapshots=[],stored=new Map();let version=1;
+const storage={setItem:(k,v)=>stored.set(k,v),getItem:k=>stored.get(k),removeItem:k=>stored.delete(k)};
+const fetchImpl=async(url,options)=>{calls.push({url,options});const room={code,version,members:[{id,name:'Host',ready:true}],match:null};return {ok:true,json:async()=>url.endsWith('/rooms')?{id,token,room}:room};};
+const client=createOnlineClient({base:'https://example.test',storage,fetchImpl,onSnapshot:r=>snapshots.push(r),interval:60000});
+await client.create('Host',2);assert.equal(client.room.code,code);assert.equal(calls[0].options.headers['X-Weedopolis-Token'],undefined);
+version++;await client.mutate('ready',{ready:true});assert.equal(JSON.parse(calls.at(-1).options.body).version,1);assert.equal(calls.at(-1).options.headers['X-Weedopolis-Token'],token);assert.equal(snapshots.length,2);
+const restored=createOnlineClient({base:'https://example.test',storage,fetchImpl,interval:60000});await restored.restore();assert.equal(restored.id,id);assert.equal(restored.room.version,2);restored.disconnect();client.disconnect();assert.equal(stored.size,0);
+assert.throws(()=>createOnlineClient({base:'http://example.test'}),/HTTPS/);
+console.log('PASS online browser transport, credential recovery and versioned action submission');

@@ -42,6 +42,8 @@
   <link rel="stylesheet" href="trading.css" />
   <link rel="stylesheet" href="production-interactions.css" />
   <link rel="stylesheet" href="city.css" />
+  <link rel="stylesheet" href="online.css" />
+  <meta name="weedopolis-multiplayer-endpoint" content="" />
 </head>
 <body id="top">
   <header class="game-command-bar" aria-label="Weedopolis game controls">
@@ -85,6 +87,11 @@
       <button id="startGameBtn" type="button" class="primary">Start Session</button>
     </section>
 
+    <section id="onlineLobby" class="panel parchment-panel online-lobby" hidden aria-label="Online multiplayer">
+      <h2>Online multiplayer</h2><p id="onlineStatus" role="status" aria-live="polite"></p>
+      <div id="onlineEntry"><label>Player name <input id="onlineName" maxlength="120" value="Player" /></label><label>Room capacity <select id="onlineCapacity"><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option></select></label><button id="onlineCreate" type="button">Create room</button><label>Invitation code <input id="onlineCode" maxlength="12" autocomplete="off" /></label><button id="onlineJoin" type="button">Join room</button></div>
+      <div id="onlineControls" hidden><p>Room: <strong id="onlineInvite"></strong></p><ul id="onlineRoster"></ul><button id="onlineCopy" type="button">Copy invitation</button><button id="onlineReady" type="button">Ready</button><button id="onlineStart" type="button">Start online game</button><button id="onlineLeave" type="button">Disconnect</button></div>
+    </section>
     <section class="play-stage" aria-labelledby="weedopolis-board-title">
       <h2 id="weedopolis-board-title" class="visually-hidden">Weedopolis game board</h2>
 
@@ -160,5 +167,6 @@
   <script src="js/weedopolis-mobile-turn-dock.js"></script>
   <script src="js/weedopolis-trade-ui.js"></script>
   <script type="module" src="js/weedopolis-city.js"></script>
+  <script type="module" src="js/weedopolis-online-ui.js"></script>
 </body>
 </html>

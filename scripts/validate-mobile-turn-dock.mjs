@@ -36,7 +36,11 @@ for (const required of [
 
 const listenerBody = controller.match(/mobilePrimaryButton\.addEventListener\('click',[\s\S]*?\n  \}\);/i)?.[0] || '';
 assert(listenerBody, 'mobile primary action click listener must exist');
-assert(listenerBody.includes("state.phase === 'roll'"), 'mobile bridge must not duplicate the core roll action');
+assert(listenerBody.includes("mobilePrimaryButton.dataset.mobileAction !== 'turn-actions'"), 'bridge must route only explicit response actions, including online auctions during another player turn');
+assert(!/\b(?:rollDice|onlineSubmit|dispatch)\s*\(/.test(listenerBody), 'mobile bridge must not duplicate the core roll action');
+const core=fs.readFileSync(`${root}/js/weedopolis-ui.js`,'utf8');
+const coreListener=core.match(/mobileRollButton\.addEventListener\('click',[\s\S]*?\n  \}\);/)?.[0]||'';
+assert(coreListener.includes('Game.rollDice()'),'core must own roll dispatch');
 assert(listenerBody.includes('scrollToTurnActions()'), 'non-roll phases must route the player to required Turn actions');
 
 console.log('Weedopolis mobile turn dock validation passed: roll remains authoritative; action/auction/end phases expose phase-specific mobile actions.');

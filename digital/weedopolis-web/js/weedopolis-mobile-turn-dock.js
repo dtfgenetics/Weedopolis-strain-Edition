@@ -34,6 +34,19 @@ window.addEventListener('DOMContentLoaded', function () {
 
   function syncMobilePrimaryAction(state) {
     const player = state && state.players ? state.players[state.turn] : null;
+    // Online authority takes precedence over the local turn dock. Auctions
+    // and offers may still expose a server-authorized response in the panel.
+    if (Game.onlineActive?.() && !Game.onlineCanAct()) {
+      const actionable = turnSection.querySelector('button:not(:disabled), input:not(:disabled)');
+      const mayRespond = Boolean(actionable);
+      mobilePrimaryButton.textContent = mayRespond ? 'Respond' : 'Waiting for turn';
+      mobilePrimaryButton.disabled = !mayRespond;
+      mobilePrimaryButton.setAttribute('aria-disabled', String(!mayRespond));
+      mobilePrimaryButton.setAttribute('aria-label', mayRespond ? 'Open online response actions' : 'Waiting for the current online player');
+      mobilePrimaryButton.dataset.mobileAction = mayRespond ? 'turn-actions' : 'inactive';
+      mobilePrimaryButton.classList.toggle('turn-action-mode', mayRespond);
+      return;
+    }
     if (player?.computer && !state.humanTrade && state.phase !== 'auction' && state.phase !== 'finished') {
       mobilePrimaryButton.textContent = 'Computer turn';
       mobilePrimaryButton.disabled = true;
@@ -73,7 +86,7 @@ window.addEventListener('DOMContentLoaded', function () {
 
   mobilePrimaryButton.addEventListener('click', function () {
     const state = Game.state;
-    if (!state || state.phase === 'roll' || state.phase === 'finished') return;
+    if (!state || mobilePrimaryButton.dataset.mobileAction !== 'turn-actions') return;
     scrollToTurnActions();
   });
 

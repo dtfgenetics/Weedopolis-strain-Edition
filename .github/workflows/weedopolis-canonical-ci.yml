@@ -74,3 +74,6 @@ jobs:
 
       - name: Exercise production build on desktop and mobile
         run: node scripts/browser-smoke.mjs
+
+      - name: Exercise multiplayer across independent browser contexts
+        run: node scripts/browser-online.mjs

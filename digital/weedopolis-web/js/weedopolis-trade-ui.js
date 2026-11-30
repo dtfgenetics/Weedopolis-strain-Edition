@@ -48,7 +48,7 @@ window.addEventListener('DOMContentLoaded', function () {
 
   function renderTradeDesk(state, container = managePanel) {
     container.querySelector('.trade-desk')?.remove();
-    if (!state || state.phase === 'finished') return;
+    if (!state || state.phase === 'finished' || (Game.onlineActive?.() && !Game.onlineCanAct())) return;
 
     const current = state.players[state.turn];
     if (!current || current.bankrupt || current.computer) return;
@@ -154,8 +154,8 @@ window.addEventListener('DOMContentLoaded', function () {
     desk.appendChild(execute);
 
     function syncConsentCopy() {
-      const computer = Boolean(targetPlayer()?.computer);
-      consentCopy.textContent = computer ? 'I approve submitting this offer to the computer.' : 'Both players reviewed and approve this trade.';
+      const computer = Boolean(targetPlayer()?.computer)||Boolean(Game.onlineActive?.());
+      consentCopy.textContent = computer ? 'I approve submitting this offer to the other player.' : 'Both players reviewed and approve this trade.';
       consentInput.setAttribute('aria-label', consentCopy.textContent);
       execute.textContent = computer ? 'Submit Offer' : 'Execute Trade';
     }
@@ -180,7 +180,7 @@ window.addEventListener('DOMContentLoaded', function () {
     });
 
     execute.addEventListener('click', function () {
-      if (!consentInput.checked || Game.state !== state || Game.currentPlayer()?.id !== current.id || state.humanTrade || !['roll','end'].includes(state.phase)) return;
+      if ((Game.onlineActive?.()&&!Game.onlineCanAct()) || !consentInput.checked || Game.state !== state || Game.currentPlayer()?.id !== current.id || state.humanTrade || !['roll','end'].includes(state.phase)) return;
       const target = targetPlayer();
       if (!target) {
         status.textContent = 'Choose a valid trade partner.';

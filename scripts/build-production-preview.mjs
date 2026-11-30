@@ -20,6 +20,9 @@ await mkdir(outputRoot, { recursive: true });
 // menu/lobby preview. The DTFSeeds public-suite workflow publishes everything
 // in dist/weedopolis to https://dtfseeds.com/games/weedopolis/.
 await cp(sourceRoot, outputRoot, { recursive: true });
+const endpoint=process.env.WEEDOPOLIS_MULTIPLAYER_ENDPOINT;
+if(endpoint){const url=new URL(endpoint);if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash)throw Error('Invalid multiplayer endpoint');const page=join(outputRoot,'index.html');const html=await readFile(page,'utf8');await writeFile(page,html.replace('name="weedopolis-multiplayer-endpoint" content=""','name="weedopolis-multiplayer-endpoint" content="'+url.href.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'"'));}
+
 // Package a pinned local Three.js distribution; no runtime CDN dependency.
 const threeRoot='node_modules/three';
 const vendor=join(outputRoot,'vendor/three');

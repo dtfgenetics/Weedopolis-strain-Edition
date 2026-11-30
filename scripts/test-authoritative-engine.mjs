@@ -21,3 +21,5 @@ rejected('host',{type:'respondTrade',offerId,accept:true},'offer');act('guest',{
 state=createMatch(members);state.game.spaces[1].owner=0;state.game.spaces[3].owner=0;act('host',{type:'upgrade',index:1});assert.equal(state.game.spaces[1].upgrades,1);rejected('host',{type:'upgrade',index:1},'property');
 act('host',{type:'upgrade',index:3});assert.equal(state.game.spaces[3].upgrades,1);
 console.log('PASS authoritative game actions, independent auction bids, authenticated trade consent and rule enforcement');
+
+state=createMatch(members);state.game.spaces[1].owner=0;act('host',{type:'offerTrade',targetPlayerId:1,offerSpaceIndex:1,offerCash:0,requestCash:50});const cancelled=state.offer.id;rejected('guest',{type:'cancelTrade',offerId:cancelled},'offer');act('host',{type:'cancelTrade',offerId:cancelled});assert.equal(state.offer,null);assert.equal(state.game.spaces[1].owner,0);rejected('guest',{type:'respondTrade',offerId:cancelled,accept:true},'offer');
