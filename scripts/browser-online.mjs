@@ -29,5 +29,6 @@ try{
  const state=p=>p.evaluate(()=>JSON.stringify(window.WeedopolisGame.state));
  assert.equal(await state(host),await state(guest));await guest.reload();await guest.waitForFunction(()=>window.WeedopolisGame.state?.rollSequence===1);assert.equal(await state(host),await state(guest));
  assert.equal(await guest.evaluate(()=>localStorage.getItem('weedopolis.strain.city.local.v1')),null);
+ await guest.locator('#onlineLeave').click();await guest.locator('#onlineResume').waitFor({state:'visible'});await guest.locator('#onlineResume').click();await guest.waitForFunction(()=>window.WeedopolisGame.state?.rollSequence===1);assert.equal(await state(host),await state(guest));
  assert.deepEqual(errors,[]);console.log('PASS two independent desktop/mobile browser contexts: online lobby, 3D roll, remote snapshot, reconnect, local save isolation');
 }finally{await browser?.close();if(api?.listening)await new Promise(r=>api.close(r));if(site?.listening)await new Promise(r=>site.close(r));await fs.rm(directory,{recursive:true,force:true});}
