@@ -10,7 +10,15 @@ export function createMultiplayerServer({directory,origin,roomOptions}){
    if(req.headers.origin&&req.headers.origin!==origin)return send(403,{error:'Origin rejected'});
    if(req.method==='OPTIONS'){res.writeHead(204,{'Access-Control-Allow-Origin':origin||'null','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, X-Weedopolis-Player, X-Weedopolis-Token','Vary':'Origin'});return res.end();}
    const address=req.socket.remoteAddress||'unknown',now=Date.now();for(const [k,v] of rate)if(v.until<=now)rate.delete(k);
-   const bucket=rate.get(address)||{count:0,until:now+60000};if(++bucket.count>180)return send(429,{error:'Retry later'});rate.set(address,bucket);
+   const pathname=new URL(req.url,'http://localhost').pathname;
+   const admission=req.method==='POST'&&(/^\/rooms\/?$/.test(pathname)||/^\/rooms\/[A-Z0-9]{12}\/join\/?$/.test(pathname));
+   // Eight seats behind one IP poll about 320 times/minute. Give general
+   // traffic a bounded shared budget, with a separate strict admission budget.
+   // Do not trust arbitrary client forwarding headers.
+   const key=address+(admission?':admission':':general');
+   const bucket=rate.get(key)||{count:0,until:now+60000};
+   if(++bucket.count>(admission?30:900)){res.setHeader('Retry-After',String(Math.max(1,Math.ceil((bucket.until-now)/1000))));return send(429,{error:'Retry later'});}
+   rate.set(key,bucket);
    const url=new URL(req.url,'http://localhost'),parts=url.pathname.split('/').filter(Boolean);
    if(parts[0]!=='rooms'||parts.length>3)return send(404,{error:'Not found'});
    let body={};
