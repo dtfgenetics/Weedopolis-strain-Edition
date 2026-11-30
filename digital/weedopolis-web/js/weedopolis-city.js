@@ -11,6 +11,7 @@ import { createCityEffects } from './city-effects.js';
 import { createCityLighting, cityLightingModes } from './city-lighting.js';
 import { chooseLabels } from './city-label-layout.js';
 import { buildFestival } from './city-festival.js';
+import {createCityAtmosphere,resolveQuality,qualityModes,weatherModes} from './city-atmosphere.js';
 // OrbitControls setup adapted from Bizangel/MonopolyClone CameraController.tsx.
 // Copyright (c) 2022 Luis De Ávila; see licenses/monopolyclone-MIT.txt.
 const Game=window.WeedopolisGame, DATA=window.WEEDOPOLIS_EDITION;
@@ -18,6 +19,7 @@ const host=document.getElementById('cityViewport'),toggle=document.getElementByI
 const title=document.getElementById('cityLocation'),overview=document.getElementById('cityOverview');
 const follow=document.getElementById('cityFollow'),labels=document.getElementById('cityLabels');
 let scene,renderer,camera,controls,observer,dice,environment,effects,lighting,festival,frame=0,active=false,following=true,previousRoll=0;
+let atmosphere,qualityMode='auto',weatherMode='clear',quality=resolveQuality('auto',window.innerWidth,window.devicePixelRatio),lastLabelAt=-Infinity;
 let lastState=null,previousMovement=null,walk=null,arrival=null,selectedIndex=null,cinematicUntil=0;
 const busy=()=>active&&!reduced()&&!document.hidden&&performance.now()<cinematicUntil;
 Game.cityPresentationBusy=busy;
@@ -182,12 +184,23 @@ function sync(state){
  title.textContent=space?current.name+' · '+space.name+(space.price?' · '+space.price+' BB':''):'Strain City · 40 locations';
 }
 function resize(){if(!renderer)return;const w=host.clientWidth,h=host.clientHeight;if(w&&h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}}
+function applyGraphics(){
+ quality=resolveQuality(qualityMode,host.clientWidth||window.innerWidth,window.devicePixelRatio);
+ if(renderer){renderer.setPixelRatio(quality.pixelRatio);resize();}
+ atmosphere?.setQuality(quality);lastLabelAt=-Infinity;
+ host.dataset.quality=quality.mode;host.dataset.qualityPreference=qualityMode;
+ document.getElementById('cityQuality').textContent='Graphics: '+qualityMode;
+}
+function applyWeather(){
+ atmosphere?.setWeather(weatherMode);lighting?.setWeather(weatherMode);
+ host.dataset.weather=weatherMode;document.getElementById('cityWeather').textContent='Weather: '+weatherMode;
+}
 function tick(now){
  if(!active)return;frame=requestAnimationFrame(tick);
  if(document.hidden)return;
  refreshLock();dice.update(now);effects.update(now);
  const notice=document.getElementById('cityTransaction');if(Number(notice.dataset.expires||0)<now&&notice.textContent)notice.textContent='';
- environment?.update(now,reduced());festival?.update(now,reduced());
+ environment?.update(now,reduced());festival?.update(now,reduced());atmosphere?.update(now,reduced());
  for(const plot of plots){plot.developments.update(now,reduced());plot.landmark.update(now,plot.space.index===selectedIndex,reduced());}
  if(walk&&now>=walk.start){
    dice.hide();
@@ -204,6 +217,7 @@ function tick(now){
  }
  for(const plot of plots){const highlight=plot.space.index===selectedIndex;plot.base.material.emissive.setHex(highlight?0x68521a:0);plot.base.material.emissiveIntensity=highlight?(reduced()?.5:.45+.2*Math.sin(now*.006)):0;plot.label.classList.toggle('city-label-selected',highlight);}
  controls.update();camera.updateMatrixWorld();
+ if(now-lastLabelAt>=quality.labelInterval){lastLabelAt=now;
  const w=host.clientWidth,h=host.clientHeight,point=new THREE.Vector3();
  const current=lastState?.players[lastState.turn]?.position;
  const candidates=[];
@@ -218,29 +232,32 @@ function tick(now){
  }
  const shown=chooseLabels(candidates,w<600?8:18);
  for(const p of plots){const c=candidates.find(c=>c.index===p.space.index);p.label.hidden=!shown.has(p.space.index);if(c&&shown.has(p.space.index))p.label.style.transform='translate('+c.x+'px,'+c.y+'px) translate(-50%,-50%)';}
+ }
  renderer.render(scene,camera);
 }
 function open(){
  if(!renderer){
-   renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;
+   renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(quality.pixelRatio);renderer.outputColorSpace=THREE.SRGBColorSpace;
    renderer.domElement.setAttribute('aria-label','Interactive 3D Strain City');host.prepend(renderer.domElement);
    scene=new THREE.Scene();dice=makeDice(THREE,scene);effects=createCityEffects(THREE,scene);scene.background=new THREE.Color(0xc4dccc);
    camera=new THREE.PerspectiveCamera(45,1,.1,180);
    controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=5;controls.maxDistance=90;controls.maxPolarAngle=Math.PI*.47;controls.screenSpacePanning=false;controls.addEventListener('start',()=>{arrival=null;following=false;if(!walk)finishCinematic();});
    lighting=createCityLighting(THREE,scene,renderer);
    box(36,.5,36,0x395944,0,-.25,0,scene);box(28,.1,28,0x708c68,0,.02,0,scene);
-   environment=buildCityEnvironment(THREE,scene);
+   environment=buildCityEnvironment(THREE,scene);atmosphere=createCityAtmosphere(THREE,scene);
    festival=buildFestival(THREE,scene);host.dataset.festival='ready';
    for(const space of DATA.spaces)plots.push(createPlot(space));
    renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();close();toggle.textContent='3D unavailable';toggle.disabled=true;});
-   observer=new ResizeObserver(resize);observer.observe(host);
+   observer=new ResizeObserver(()=>{const next=resolveQuality(qualityMode,host.clientWidth||window.innerWidth,window.devicePixelRatio);if(next.mode!==quality.mode||next.pixelRatio!==quality.pixelRatio)applyGraphics();else resize();});observer.observe(host);
  }
- host.hidden=false;host.dataset.lighting=lighting.mode;document.body.classList.add('city-open');active=true;toggle.textContent='Exit 3D';toggle.setAttribute('aria-pressed','true');resetCamera();previousMovement=lastState?.lastMovement;previousRoll=Game.state?.rollSequence||0;sync(Game.state);resize();frame=requestAnimationFrame(tick);
+ host.hidden=false;applyGraphics();applyWeather();host.dataset.lighting=lighting.mode;document.body.classList.add('city-open');active=true;toggle.textContent='Exit 3D';toggle.setAttribute('aria-pressed','true');resetCamera();previousMovement=lastState?.lastMovement;previousRoll=Game.state?.rollSequence||0;sync(Game.state);resize();frame=requestAnimationFrame(tick);
 }
 function close(){active=false;finishCinematic();cancelAnimationFrame(frame);walk=null;arrival=null;for(const a of actors.values())poseCharacter(a,'idle',0,true);dice?.hide();effects?.clear();document.getElementById('cityTransaction').textContent='';host.hidden=true;document.body.classList.remove('city-open');toggle.textContent='3D City';toggle.setAttribute('aria-pressed','false');}
 toggle.addEventListener('click',()=>{if(active){close();return;}try{open();}catch(error){close();title.textContent='3D is unavailable on this device';toggle.textContent='3D unavailable';toggle.disabled=true;console.warn('3D renderer unavailable',error);}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){finishCinematic();walk=null;arrival=null;dice?.hide();}else if(active)sync(Game.state);});
 document.getElementById('cityLighting').addEventListener('click',()=>{if(!lighting)return;const next=cityLightingModes[(cityLightingModes.indexOf(lighting.mode)+1)%cityLightingModes.length];lighting.apply(next);host.dataset.lighting=next;document.getElementById('cityLighting').textContent='Lighting: '+next;});
+document.getElementById('cityQuality').addEventListener('click',()=>{qualityMode=qualityModes[(qualityModes.indexOf(qualityMode)+1)%qualityModes.length];applyGraphics();});
+document.getElementById('cityWeather').addEventListener('click',()=>{weatherMode=weatherModes[(weatherModes.indexOf(weatherMode)+1)%weatherModes.length];applyWeather();});
 const locationPicker=document.getElementById('cityLocationPicker');
 for(const space of DATA.spaces){const option=document.createElement('option');option.value=String(space.index);option.textContent=space.name+(space.price?' · '+money(space.price):'');locationPicker.append(option);}
 locationPicker.addEventListener('change',()=>{if(locationPicker.value!=='')focusPlot(Number(locationPicker.value));});

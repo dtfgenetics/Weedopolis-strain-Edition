@@ -62,6 +62,7 @@ jobs:
         run: |
           node scripts/validate-city-architecture.mjs
           node scripts/validate-city-characters.mjs
+          node scripts/validate-city-atmosphere.mjs
 
       - name: Build production browser package
         run: npm run build:preview

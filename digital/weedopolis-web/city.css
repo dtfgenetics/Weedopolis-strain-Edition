@@ -34,3 +34,6 @@
 #cityViewport[data-cinematic=playing] .city-action-panel{opacity:.72}#cityViewport[data-cinematic=playing] .city-action-panel::before{content:'Following the player…';display:block;color:#f0d68a;font-weight:700;margin-bottom:5px}
 
 .city-transaction{position:absolute;top:132px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);background:#163625ed;color:#ffe6a6;border:1px solid #c7a85c;border-radius:10px;padding:9px 14px;text-align:center;font-weight:700;pointer-events:none;z-index:10}.city-transaction:empty{display:none}@media(max-width:600px){.city-transaction{top:146px;font-size:12px}}
+
+/* Keep the expanded HUD compact; scrolling preserves access to each control. */
+.city-hud{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.city-hud strong{flex:0 0 auto;max-width:190px;white-space:normal}.city-hud button{flex:0 0 auto;white-space:nowrap}@media(max-width:600px){.city-hud strong{max-width:110px;font-size:11px}.city-balances{top:74px}.city-transaction{top:118px}}

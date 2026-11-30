@@ -55,6 +55,10 @@ try{
     await page.locator('#cityViewport canvas').waitFor({state:'visible',timeout:15000});
     assert.equal(await page.locator('.city-label').count(),40);
     assert.equal(await page.locator('#cityViewport').getAttribute('data-festival'),'ready');
+    await page.locator('#cityQuality').click();assert.equal(await page.locator('#cityViewport').getAttribute('data-quality'),'low');
+    await page.locator('#cityWeather').click();assert.equal(await page.locator('#cityViewport').getAttribute('data-weather'),'mist');
+    await page.locator('#cityWeather').click();assert.equal(await page.locator('#cityViewport').getAttribute('data-weather'),'rain');
+    await page.locator('#cityWeather').click();assert.equal(await page.locator('#cityViewport').getAttribute('data-weather'),'clear');
     assert.equal(await page.locator('#cityLocationPicker option').count(),41);
     await page.locator('#cityLocationPicker').selectOption('19');
     assert.equal(await page.locator('#cityPropertyInfo strong').textContent(),'Blue Dream');
