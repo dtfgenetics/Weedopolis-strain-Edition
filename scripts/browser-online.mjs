@@ -19,6 +19,10 @@ try{
  await host.locator('#onlineRoster li').nth(1).waitFor();await host.locator('#onlineReady').click();await guest.waitForFunction(()=>document.getElementById('onlineRoster').textContent.includes('Host (Host) · Ready'));await guest.locator('#onlineReady').click();await host.waitForFunction(()=>!document.getElementById('onlineStart').disabled);await host.locator('#onlineStart').click();
  for(const p of [host,guest])await p.waitForFunction(()=>window.WeedopolisGame.state?.players.length===2);
  assert.equal(await guest.locator('#mobileRollBtn').isDisabled(),true);
+ assert.equal(await guest.locator('#mobileRollBtn').getAttribute('data-mobile-action'),'inactive');
+ assert.equal(await guest.locator('#mobileRollBtn').getAttribute('aria-disabled'),'true');
+ assert.equal(await host.locator('#mobileRollBtn').isDisabled(),false);
+ assert.equal(await host.locator('#mobileRollBtn').getAttribute('data-mobile-action'),'roll');
  await host.locator('#cityToggle').click();await host.locator('#cityViewport canvas').waitFor({state:'visible'});await host.locator('#cityTurnActions').getByRole('button',{name:'Roll Dice',exact:true}).click();
  for(const p of [host,guest])await p.waitForFunction(()=>window.WeedopolisGame.state?.rollSequence===1);
  const state=p=>p.evaluate(()=>JSON.stringify(window.WeedopolisGame.state));
