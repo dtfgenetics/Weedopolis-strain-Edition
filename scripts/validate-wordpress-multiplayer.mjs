@@ -30,3 +30,17 @@ assert(schema.includes('dbDelta'));
 assert(schema.includes('weedopolis_mp_table'));
 
 console.log('wordpress multiplayer validation passed');
+
+const includes = 'wordpress-plugin/weedopolis-multiplayer/includes/';
+const helpers = fs.readFileSync(includes+'helpers.php','utf8');
+const read = fs.readFileSync(includes+'rest-read-room.php','utf8');
+const write = fs.readFileSync(includes+'rest-update-state.php','utf8');
+assert(helpers.includes('hash_equals'));
+assert(helpers.includes('WHERE room_id = %s AND player_id = %s'));
+assert(read.includes('weedopolis_mp_auth_player'));
+assert(read.includes('weedopolis_mp_public_player'));
+assert(read.includes('private, no-store'));
+assert(write.includes('weedopolis_mp_auth_player'));
+assert(write.includes('weedopolis_authoritative_actions_unavailable'));
+assert(!write.includes('$wpdb->update'));
+console.log('multiplayer secure-room source contract passed; live database integration not covered');

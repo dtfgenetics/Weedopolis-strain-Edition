@@ -9,8 +9,8 @@ export function createWordPressRoomActions(request) {
     getRoom(inviteCode) {
       return request(`/rooms/${encodeURIComponent(inviteCode)}`);
     },
-    updatePlayer(playerId, patch) {
-      return request('/player', { method: 'POST', body: JSON.stringify({ playerId, patch }) });
+    updatePlayer(inviteCode, patch) {
+      return request(`/rooms/${encodeURIComponent(inviteCode)}/ready`, { method: 'POST', body: JSON.stringify({ ready: patch.ready }) });
     },
     saveState(roomId, statePatch) {
       return request(`/rooms/${encodeURIComponent(roomId)}/state`, { method: 'POST', body: JSON.stringify(statePatch) });
