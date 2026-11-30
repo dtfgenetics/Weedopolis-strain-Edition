@@ -62,7 +62,9 @@ jobs:
         run: npm run build:preview
 
       - name: Validate online multiplayer contracts
-        run: npm run check:online
+        run: |
+          npm run check:online
+          node scripts/test-multiplayer-capacity.mjs
 
       - name: Validate WordPress multiplayer contracts
         run: npm run check:wordpress
