@@ -48,7 +48,7 @@ window.addEventListener('DOMContentLoaded', function () {
 
   function renderTradeDesk(state, container = managePanel) {
     container.querySelector('.trade-desk')?.remove();
-    if (!state || state.phase === 'finished') return;
+    if (!state || state.phase === 'finished' || (Game.onlineActive?.() && !Game.onlineCanAct())) return;
 
     const current = state.players[state.turn];
     if (!current || current.bankrupt || current.computer) return;
