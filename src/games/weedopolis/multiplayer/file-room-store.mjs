@@ -9,7 +9,8 @@ export function createFileRoomStore(directory){
  async function transact(code,fn){
   const prior=locks.get(code)||Promise.resolve();
   const pending=prior.catch(()=>{}).then(async()=>{
-   const {room,value}=await fn(await read(code));
+   const {room,value,unchanged}=await fn(await read(code));
+   if(unchanged)return value;
    await fs.mkdir(root,{recursive:true,mode:0o700});
    const target=filename(code),temp=target+'.'+randomUUID()+'.tmp';
    try{await fs.writeFile(temp,JSON.stringify(room),{mode:0o600,flag:'wx'});await fs.rename(temp,target);}finally{await fs.rm(temp,{force:true});}
