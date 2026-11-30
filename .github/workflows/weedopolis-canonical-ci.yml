@@ -59,7 +59,9 @@ jobs:
         run: npm install --ignore-scripts --no-audit --no-fund
 
       - name: Validate unique city architecture geometry
-        run: node scripts/validate-city-architecture.mjs
+        run: |
+          node scripts/validate-city-architecture.mjs
+          node scripts/validate-city-characters.mjs
 
       - name: Build production browser package
         run: npm run build:preview
