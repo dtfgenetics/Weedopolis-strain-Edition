@@ -1,3 +1,4 @@
+const durable=r=>({...r,members:r.members.map(({connection,...m})=>m)});
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -20,6 +21,6 @@ try{
  r=await service.rematch(code,b.id,b.token,r.version,true);const stale=r.version-1;
  await assert.rejects(service.rematch(code,a.id,a.token,stale,true),e=>e.status===409);
  r=await service.rematch(code,a.id,a.token,r.version,true);assert.equal(r.round,2);assert.equal(r.match.version,oldMatch+1);assert.equal(r.match.game.phase,'roll');assert.deepEqual(r.rematchVotes,[]);assert.deepEqual(r.match.game.players.map(p=>p.characterStyle),[6,3]);assert.equal(r.match.game.players[1].bankrupt,false);assert.ok(r.deadlineAt>Date.now());
- assert.deepEqual(await createRoomService(createFileRoomStore(dir)).read(code,b.id,b.token),r);
+ assert.deepEqual(durable(await createRoomService(createFileRoomStore(dir)).read(code,b.id,b.token)),durable(r));
  console.log('PASS authenticated online character selection and unanimous rematch, vote withdrawal, stale rejection and persistence');
 }finally{await fs.rm(dir,{recursive:true,force:true});}
