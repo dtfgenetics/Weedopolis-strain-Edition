@@ -70,7 +70,7 @@
   </header>
 
   <dialog id="audioSettings" aria-labelledby="audioSettingsTitle"><h2 id="audioSettingsTitle">Audio settings</h2><label for="effectsVolume">Sound effects volume</label><input id="effectsVolume" type="range" min="0" max="100" value="70"><label for="musicVolume">Background music volume</label><input id="musicVolume" type="range" min="0" max="100" value="25"><p>Use the Sound button to enable audio. Music is an original synthesized Strain City score.</p><button id="audioSettingsClose" type="button">Done</button></dialog>
-  <dialog id="matchResults" aria-labelledby="matchResultsTitle"><h2 id="matchResultsTitle">Match results</h2><div id="matchResultsContent"></div><p id="matchOnlineNotice" hidden>Online matches remain saved. Disconnect and create a new room to play again.</p><button id="matchRematch" type="button">Play rematch</button><button id="matchResultsClose" type="button">Close</button></dialog>
+  <dialog id="matchResults" aria-labelledby="matchResultsTitle"><h2 id="matchResultsTitle">Match results</h2><div id="matchResultsContent"></div><p id="matchOnlineNotice" hidden>Online rematches require every room member to vote. You can withdraw your vote from the lobby before everyone agrees.</p><button id="matchRematch" type="button">Play rematch</button><button id="matchResultsClose" type="button">Close</button></dialog>
   <main class="game-shell" data-ui-standard="premium-responsive-shell-v1" data-art-standard="weedopolis-v1-master">
     <section id="setupPanel" class="panel setup-panel parchment-panel">
       <p class="section-kicker">New Session</p>
@@ -95,7 +95,7 @@
     <section id="onlineLobby" class="panel parchment-panel online-lobby" hidden aria-label="Online multiplayer">
       <h2>Online multiplayer</h2><p id="onlineStatus" role="status" aria-live="polite"></p>
       <div id="onlineEntry"><label>Player name <input id="onlineName" maxlength="120" value="Player" /></label><label>Room capacity <select id="onlineCapacity"><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option></select></label><button id="onlineCreate" type="button">Create room</button><label>Invitation code <input id="onlineCode" maxlength="12" autocomplete="off" /></label><button id="onlineJoin" type="button">Join room</button><button id="onlineResume" type="button">Resume online match</button></div>
-      <div id="onlineControls" hidden><p>Room: <strong id="onlineInvite"></strong></p><ul id="onlineRoster"></ul><button id="onlineCopy" type="button">Copy invitation</button><button id="onlineReady" type="button">Ready</button><button id="onlineStart" type="button">Start online game</button><button id="onlineLeave" type="button">Disconnect</button></div>
+      <div id="onlineControls" hidden><p>Room: <strong id="onlineInvite"></strong></p><ul id="onlineRoster"></ul><button id="onlineCopy" type="button">Copy invitation</button><label id="onlineCharacterLabel">Your character <select id="onlineCharacter" aria-label="Online character"></select></label><p id="onlineRematchStatus" role="status"></p><button id="onlineRematchVote" type="button" hidden>Vote for rematch</button><button id="onlineReady" type="button">Ready</button><button id="onlineStart" type="button">Start online game</button><button id="onlineLeave" type="button">Disconnect</button></div>
     </section>
     <section class="play-stage" aria-labelledby="weedopolis-board-title">
       <h2 id="weedopolis-board-title" class="visually-hidden">Weedopolis game board</h2>

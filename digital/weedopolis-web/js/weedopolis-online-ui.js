@@ -1,6 +1,9 @@
+import {characterNames} from './city-characters.js';
 import {createOnlineClient} from './weedopolis-online-client.js';
 const Game=window.WeedopolisGame,panel=document.getElementById('onlineLobby'),status=document.getElementById('onlineStatus'),roster=document.getElementById('onlineRoster'),entry=document.getElementById('onlineEntry'),controls=document.getElementById('onlineControls'),codeInput=document.getElementById('onlineCode'),nameInput=document.getElementById('onlineName');
 const original=Object.fromEntries(['save','load','clearSave','newGame','rollDice','buyCurrent','declineCurrent','nextTurn','payToLeaveJail','upgrade','mortgage','unmortgage','auctionCurrent','trade','respondHumanTrade'].map(k=>[k,Game[k]]));
+const characterSelect=document.getElementById('onlineCharacter');
+for(const [i,name] of characterNames.entries()){const o=document.createElement('option');o.value=String(i);o.textContent=name;characterSelect.append(o);}
 let client=null,active=false,seat=-1,match=null,lastVersion=null,localState=null;
 const message=text=>{status.textContent=text;document.querySelectorAll('[data-online-status]').forEach(el=>el.textContent=text);};
 function redraw(){Game.listeners.forEach(fn=>fn(Game.state));}
@@ -9,6 +12,8 @@ function accept(room,id){
  if(!room){restoreLocal();entry.hidden=false;controls.hidden=true;roster.replaceChildren();return;}
  entry.hidden=true;controls.hidden=false;const me=room.members.find(m=>m.id===id);roster.replaceChildren(...room.members.map(m=>{const li=document.createElement('li');li.textContent=m.name+(m.id===room.host?' (Host)':'')+(m.id===id?' (You)':'')+(m.ready?' · Ready':' · Waiting');return li;}));
  document.getElementById('onlineInvite').textContent=room.code;
+ characterSelect.hidden=Boolean(room.match);characterSelect.value=String(me?.characterStyle??Math.max(0,room.members.findIndex(m=>m.id===id)));document.getElementById('onlineCharacterLabel').hidden=Boolean(room.match);
+ const voteButton=document.getElementById('onlineRematchVote');voteButton.hidden=room.match?.game.phase!=='finished';voteButton.textContent=(room.rematchVotes??[]).includes(id)?'Withdraw rematch vote':'Vote for rematch';document.getElementById('onlineRematchStatus').textContent=room.match?.game.phase==='finished'?(room.rematchVotes??[]).length+' / '+room.members.length+' players ready for rematch':'';
  document.getElementById('onlineLeave').textContent=room.match?'Disconnect (resume later)':'Leave lobby';
  document.getElementById('onlineReady').hidden=Boolean(room.match);document.getElementById('onlineReady').textContent=me?.ready?'Not ready':'Ready';
  document.getElementById('onlineStart').hidden=Boolean(room.match)||room.host!==id;document.getElementById('onlineStart').disabled=room.members.length<2||!room.members.every(m=>m.ready);
@@ -48,3 +53,7 @@ document.getElementById('onlineStart').onclick=()=>perform(()=>client.mutate('st
 document.getElementById('onlineLeave').onclick=()=>perform(async()=>{if(client.room.match){client.suspend();return;}await client.mutate('leave');client.disconnect();});
 document.getElementById('onlineResume').onclick=()=>perform(async()=>{if(!await client.restore())message('No saved online session');});
 document.getElementById('onlineCopy').onclick=()=>perform(async()=>{const url=new URL(location.href);url.searchParams.set('game',client.room.code);await navigator.clipboard.writeText(url.href);message('Invitation copied');});
+
+characterSelect.onchange=()=>perform(()=>client.mutate('character',{style:Number(characterSelect.value)}));
+Game.onlineRematch=()=>perform(()=>client.mutate('rematch',{vote:!(client.room.rematchVotes??[]).includes(client.id)}));
+document.getElementById('onlineRematchVote').onclick=Game.onlineRematch;

@@ -9,9 +9,9 @@ function render(state){const result=summarizeMatch(state);for(const button of re
  content.replaceChildren(text('h3',result.winner?result.winner.name+' wins Strain City!':'Match finished'),text('p',result.rolls+' total dice rolls'));
  const table=document.createElement('table'),head=document.createElement('thead'),row=document.createElement('tr');for(const title of ['Player','Cash (BB)','Properties','Tents','Dispensaries'])row.append(text('th',title));head.append(row);table.append(head);const body=document.createElement('tbody');
  for(const p of result.players){const r=document.createElement('tr');for(const value of [p.name+(p.bankrupt?' · Out':''),p.cash.toLocaleString(),p.properties,p.tents,p.dispensaries])r.append(text('td',String(value)));body.append(r);}table.append(body);content.append(table);
- rematch.hidden=!!Game.onlineActive?.();document.getElementById('matchOnlineNotice').hidden=!Game.onlineActive?.();
+ rematch.hidden=false;rematch.textContent=Game.onlineActive?.()?'Vote / withdraw rematch':'Play rematch';document.getElementById('matchOnlineNotice').hidden=!Game.onlineActive?.();
 }
 for(const button of resultsButtons)button.addEventListener('click',()=>{render(Game.state);if(summarizeMatch(Game.state)&&!dialog.open)dialog.showModal();});
 document.getElementById('matchResultsClose').onclick=()=>dialog.close();
-rematch.onclick=()=>{if(Game.onlineActive?.())return;const config=rematchOptions(Game.state);if(!config)return;dialog.close();Game.newGame(config.names,config.options);};
+rematch.onclick=()=>{if(Game.onlineActive?.()){Game.onlineRematch?.();dialog.close();return;}const config=rematchOptions(Game.state);if(!config)return;dialog.close();Game.newGame(config.names,config.options);};
 Game.onChange(render);render(Game.state);
