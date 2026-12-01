@@ -26,7 +26,7 @@ export function createFileRoomStore(directory){
   if(!Number.isFinite(now)||!Number.isFinite(graceMs)||graceMs<0||!Number.isSafeInteger(limit)||limit<1)throw Error('Invalid retention settings');
   let entries;try{entries=await fs.readdir(root,{withFileTypes:true});}catch(e){if(e.code==='ENOENT')return {removed:0,invalid:0};throw e;}
   let removed=0,invalid=0;
-  for(const entry of entries){if(removed>=limit)break;if(!entry.isFile()||!/^([A-Z0-9]{12})\\.json$/.test(entry.name))continue;
+  for(const entry of entries){if(removed>=limit)break;if(!entry.isFile()||!/^[A-Z0-9]{12}[.]json$/.test(entry.name))continue;
    const code=entry.name.slice(0,12);
    await locked(code,async()=>{let room;try{room=await read(code);}catch(e){if(e instanceof SyntaxError){invalid++;return;}throw e;}
     if(!room)return;if(!Number.isFinite(room.expiresAt)){invalid++;return;}
