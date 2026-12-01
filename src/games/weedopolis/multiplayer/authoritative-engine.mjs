@@ -26,7 +26,7 @@ function checkMembers(members){
  requireRule(new Set(members.map(m=>m.id)).size===members.length,'members','Duplicate member');
 }
 export function createMatch(members){
- checkMembers(members);const game=runtime();game.newGame(members.map(m=>m.name));
+ checkMembers(members);const game=runtime();game.newGame(members.map(m=>m.name),{characterStyles:members.map((m,i)=>Number.isInteger(m.characterStyle)&&m.characterStyle>=0&&m.characterStyle<8?m.characterStyle:i)});
  return {version:1,seats:members.map(m=>m.id),game:copy(game.state),auction:null,offer:null};
 }
 export function publicSnapshot(match){
