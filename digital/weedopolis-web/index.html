@@ -62,11 +62,13 @@
         <span><small>Bud Bucks</small><strong id="currentBalance">1,500</strong></span>
       </div>
       <button id="soundToggleBtn" type="button" class="utility-button" aria-pressed="false">Sound off</button>
+      <button id="audioSettingsBtn" type="button" class="utility-button" aria-label="Audio settings">Audio</button>
       <button id="loadGameBtn" type="button" class="utility-button">Load</button>
       <button id="newGameTopBtn" type="button" class="utility-button">New Game</button>
     </div>
   </header>
 
+  <dialog id="audioSettings" aria-labelledby="audioSettingsTitle"><h2 id="audioSettingsTitle">Audio settings</h2><label for="effectsVolume">Sound effects volume</label><input id="effectsVolume" type="range" min="0" max="100" value="70"><label for="musicVolume">Background music volume</label><input id="musicVolume" type="range" min="0" max="100" value="25"><p>Use the Sound button to enable audio. Music is an original synthesized Strain City score.</p><button id="audioSettingsClose" type="button">Done</button></dialog>
   <main class="game-shell" data-ui-standard="premium-responsive-shell-v1" data-art-standard="weedopolis-v1-master">
     <section id="setupPanel" class="panel setup-panel parchment-panel">
       <p class="section-kicker">New Session</p>
@@ -163,7 +165,7 @@
   <script src="js/weedopolis-trading.js"></script>
   <script src="js/weedopolis-approved-decks.js"></script>
   <script src="js/weedopolis-ui.js"></script>
-  <script src="js/weedopolis-audio.js"></script>
+  <script type="module" src="js/weedopolis-audio.js"></script>
   <script src="js/weedopolis-mobile-turn-dock.js"></script>
   <script src="js/weedopolis-trade-ui.js"></script>
   <script type="module" src="js/weedopolis-city.js"></script>

@@ -1,19 +1,29 @@
+import {scoreStep,normalizeVolume} from './city-audio-score.js';
 /* Original synthesized gameplay cues. No external audio assets. */
 (function(){
   'use strict';
   const Game=window.WeedopolisGame;
   const key='weedopolis.sound.enabled';
   const read=()=>{try{return window.localStorage?.getItem(key)==='true';}catch{return false;}};
-  let enabled=read(), context=null, previous=null;
-  function tone(freq,offset,duration,volume=.035){
+  let enabled=read(), context=null, previous=null, effectsGain=null,musicGain=null,timer=null,step=0,nextNote=0;
+  const prefsKey='weedopolis.audio.mix.v1';
+  let saved={};try{saved=JSON.parse(localStorage.getItem(prefsKey)||'{}')||{};}catch{}
+  let effects=normalizeVolume(saved.effects,.7),music=normalizeVolume(saved.music,.25);
+  function persist(){try{localStorage.setItem(prefsKey,JSON.stringify({effects,music}));}catch{}}
+  function mix(){if(effectsGain)effectsGain.gain.setTargetAtTime(effects,context.currentTime,.03);if(musicGain)musicGain.gain.setTargetAtTime(music,context.currentTime,.03);}
+  function setup(){if(context)return;const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)throw Error('Audio unavailable');context=new Audio();effectsGain=context.createGain();musicGain=context.createGain();effectsGain.connect(context.destination);musicGain.connect(context.destination);mix();}
+  function stopMusic(){clearInterval(timer);timer=null;}
+  function startMusic(){if(timer||!enabled||context?.state!=='running'||document.hidden)return;nextNote=context.currentTime+.05;timer=setInterval(()=>{if(!enabled||document.hidden||context.state!=='running'){stopMusic();return;}if(nextNote<context.currentTime)nextNote=context.currentTime+.03;while(nextNote<context.currentTime+.18){const note=scoreStep(step++),offset=nextNote-context.currentTime;if(music>0){tone(note.melody,offset,note.duration,.018,musicGain,'triangle');if(note.bass)tone(note.bass,offset,.65,.025,musicGain,'sine');}nextNote+=.42;}},75);}
+  async function unlock(){setup();await context.resume();if(enabled&&!document.hidden)startMusic();}
+  function tone(freq,offset,duration,volume=.035,bus=effectsGain,wave='sine'){
     if(!enabled||context?.state!=='running'||document.hidden)return;
     const now=context.currentTime+offset;
     const osc=context.createOscillator(),gain=context.createGain();
-    osc.type='sine';osc.frequency.setValueAtTime(freq,now);
+    osc.type=wave;osc.frequency.setValueAtTime(freq,now);
     gain.gain.setValueAtTime(.0001,now);
     gain.gain.exponentialRampToValueAtTime(volume,now+.012);
     gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
-    osc.connect(gain);gain.connect(context.destination);osc.start(now);osc.stop(now+duration+.01);
+    osc.connect(gain);gain.connect(bus);osc.start(now);osc.stop(now+duration+.01);
     osc.onended=()=>{osc.disconnect();gain.disconnect();};
   }
   function cue(kind){
@@ -50,17 +60,17 @@
       enabled=!enabled;sync();
       try{
         if(enabled){
-          const Audio=window.AudioContext||window.webkitAudioContext;
-          if(!Audio)throw Error('Audio unavailable');
-          context ||= new Audio();
-          await context.resume();
+          await unlock();
           if(enabled)tone(523,0,.12);
-        }else if(context?.state==='running')await context.suspend();
+        }else {stopMusic();if(context?.state==='running')await context.suspend();}
       }catch{enabled=false;sync();}
       try{window.localStorage?.setItem(key,String(enabled));}catch{}
     });
     // Restore preference, but unlock audio only from an actual user gesture.
-    document.addEventListener('pointerdown',()=>{if(enabled&&!context){try{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){context=new Audio();context.resume().catch(()=>{});}}catch{}}});
+    document.addEventListener('pointerdown',()=>{if(enabled&&context?.state!=='running')unlock().catch(()=>{});});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden){stopMusic();if(context?.state==='running')context.suspend().catch(()=>{});}else if(enabled&&context)unlock().catch(()=>{});});
+    for(const [id,initial,assign] of [['effectsVolume',effects,v=>effects=v],['musicVolume',music,v=>music=v]]){const input=document.getElementById(id);if(!input)continue;input.value=String(Math.round(initial*100));input.addEventListener('input',()=>{assign(normalizeVolume(Number(input.value)/100));mix();persist();});}
+    const settings=document.getElementById('audioSettings'),open=document.getElementById('audioSettingsBtn'),close=document.getElementById('audioSettingsClose');open?.addEventListener('click',()=>settings.showModal());close?.addEventListener('click',()=>settings.close());
     previous=snapshot(Game.state);Game.onChange(onChange);
   });
 })();

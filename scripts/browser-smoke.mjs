@@ -25,6 +25,7 @@ try{
     page.on('pageerror',error=>failures.push(error.message));
     page.on('response',response=>{if(response.status()>=400 && /\.(js|css|webp|png)(\?|$)/.test(response.url()))failures.push(response.status()+' '+response.url());});
     await page.goto('http://127.0.0.1:'+server.address().port+'/');
+    await page.locator('#audioSettingsBtn').click();await page.locator('#audioSettings').waitFor({state:'visible'});await page.locator('#musicVolume').fill('40');await page.locator('#effectsVolume').fill('80');await page.locator('#audioSettingsClose').click();assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('weedopolis.audio.mix.v1'))),{effects:.8,music:.4});
     await page.locator('.session-guide summary').click();
     assert.equal(await page.locator('.session-guide').getAttribute('open'),'');
     await page.locator('#playerNameGrid select').nth(0).selectOption('solo');
