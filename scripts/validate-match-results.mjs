@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {summarizeMatch,rematchOptions} from '../digital/weedopolis-web/js/match-results.js';
+import {createCharacter} from '../digital/weedopolis-web/js/city-characters.js';
+import * as T from 'three';
+const s={phase:'finished',difficulty:'expert',rollSequence:87,players:[{id:0,name:'Winner',money:2100,characterStyle:6},{id:1,name:'Computer',money:0,bankrupt:true,computer:true,characterStyle:3}],spaces:[{owner:0,upgrades:2},{owner:0,upgrades:5},{owner:null,upgrades:0}]};
+const before=JSON.stringify(s),r=summarizeMatch(s);assert.equal(r.winner.name,'Winner');assert.equal(r.players[0].properties,2);assert.equal(r.players[0].tents,2);assert.equal(r.players[0].dispensaries,1);assert.equal(r.rolls,87);assert.equal(JSON.stringify(s),before);
+assert.deepEqual(rematchOptions(s),{names:['Winner','Computer'],options:{difficulty:'expert',computerSeats:[1],characterStyles:[6,3]}});
+assert.equal(summarizeMatch({...s,phase:'roll'}),null);assert.equal(summarizeMatch({...s,players:s.players.map(p=>({...p,bankrupt:true}))}).winner,null);
+assert.equal(createCharacter(T,new T.Scene(),{id:0,characterStyle:6},0x123456).style,6);
+assert.equal(createCharacter(T,new T.Scene(),{id:2,characterStyle:99},0x123456).style,2);
+console.log('PASS character selection, final results, winner and rematch configuration');

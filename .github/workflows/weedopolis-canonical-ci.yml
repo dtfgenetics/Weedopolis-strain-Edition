@@ -65,6 +65,7 @@ jobs:
           node scripts/validate-city-atmosphere.mjs
           node scripts/validate-city-events.mjs
           node scripts/validate-audio-score.mjs
+          node scripts/validate-match-results.mjs
 
       - name: Build production browser package
         run: npm run build:preview

@@ -656,9 +656,10 @@ window.addEventListener('DOMContentLoaded', function () {
     if (soloMode.value === 'solo') {
       const count = Math.max(1,Math.min(7,Number(opponentCount.value)||1));
       const computerSeats = Array.from({length:count},(_,i)=>i+1);
-      Game.newGame([playerNames[0].trim() || 'Player 1', ...computerSeats.map(i=>'Computer '+i)], {computerSeats,difficulty:difficultySelect.value});
+      const characterStyles=[Number(document.querySelector('#characterChoices select')?.value??0),...computerSeats.map(i=>i)];
+      Game.newGame([playerNames[0].trim() || 'Player 1', ...computerSeats.map(i=>'Computer '+i)], {computerSeats,difficulty:difficultySelect.value,characterStyles});
     }
-    else Game.newGame(playerNames);
+    else Game.newGame(playerNames,{characterStyles:playerNames.map((name,i)=>({name,style:Number(document.querySelectorAll('#characterChoices select')[i]?.value??i)})).filter(p=>p.name.trim()).map(p=>p.style)});
   });
 
   loadButton.addEventListener('click', function () {

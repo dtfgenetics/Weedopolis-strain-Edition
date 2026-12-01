@@ -100,7 +100,7 @@
         difficulty: normalizeDifficulty(options.difficulty),
         rollSequence: 0,
         createdAt: new Date().toISOString(),
-        players: cleanNames.map((name, index) => ({ ...makePlayer(name, index), computer: computerSeats.has(index) })),
+        players: cleanNames.map((name, index) => ({ ...makePlayer(name, index), computer: computerSeats.has(index), characterStyle: Number.isInteger(options.characterStyles?.[index]) && options.characterStyles[index]>=0 && options.characterStyles[index]<8 ? options.characterStyles[index] : index })),
         spaces: deepClone(DATA.spaces),
         turn: 0,
         phase: 'roll',

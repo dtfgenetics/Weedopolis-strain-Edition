@@ -1,7 +1,7 @@
 // Original adult city characters. Procedural meshes, no third-party character assets.
 export const characterNames=['The Budtender','The Breeder','The Terp Collector','The Glass Artist','The Greenhouse Keeper','The Festival Regular','The Seed Archivist','The Chill Lounge Host'];
 export function createCharacter(THREE,scene,player,color){
- const id=Number(player.id)||0,style=id%8;
+ const id=Number(player.id)||0,style=Number.isInteger(player.characterStyle)&&player.characterStyle>=0&&player.characterStyle<8?player.characterStyle:id%8;
  const root=new THREE.Group(),body=new THREE.Group();root.add(body);root.name=characterNames[style];
  const skin=[0xc58e62,0x8c5639,0xe2b38c,0xa66e4a,0xf0c7a1,0x79513d,0xb87c53,0xd6a47c][style];
  const dark=0x263934;
