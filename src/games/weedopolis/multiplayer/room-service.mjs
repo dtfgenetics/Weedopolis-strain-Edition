@@ -11,9 +11,10 @@ export function createRoomService(store,{now=Date.now,ttl=86400000,turnMs=120000
  function member(name){const token=randomBytes(32).toString('hex');return {record:{id:randomUUID(),name:nameOf(name),tokenHash:digest(token),ready:false},token};}
  function authenticate(room,id,token){const m=room.members.find(m=>m.id===id);guard(m&&typeof token==='string'&&token.length===64&&timingSafeEqual(Buffer.from(m.tokenHash,'hex'),Buffer.from(digest(token),'hex')),403,'Invalid room credentials');return m;}
  function live(room){guard(room,404,'Room not found');guard(!room.closed&&room.expiresAt>now(),410,'Room expired');return room;}
- function snapshot(room){return {code:room.code,host:room.host,maxPlayers:room.maxPlayers,version:room.version,members:room.members.map(({id,name,ready,characterStyle})=>({id,name,ready,characterStyle:characterStyle??null})),...publicHistory(room),rematchVotes:room.rematchVotes??[],round:room.round??1,deadlineAt:room.deadlineAt??null,match:room.match?publicSnapshot(room.match):null};}
+ function settings(room){return room.settings??{turnSeconds:turnMs/1000,auctionSeconds:auctionMs/1000,tradeSeconds:offerMs/1000};}
+ function snapshot(room){return {code:room.code,host:room.host,maxPlayers:room.maxPlayers,version:room.version,members:room.members.map(({id,name,ready,characterStyle})=>({id,name,ready,characterStyle:characterStyle??null})),settings:settings(room),...publicHistory(room),rematchVotes:room.rematchVotes??[],round:room.round??1,deadlineAt:room.deadlineAt??null,match:room.match?publicSnapshot(room.match):null};}
  function phaseKey(match){return match?JSON.stringify([match.game.turn,match.game.phase,match.offer?.id??null,Boolean(match.auction)]):null;}
- function deadline(room){const m=room.match;room.deadlineAt=!m||m.game.phase==='finished'?null:now()+(m.offer?offerMs:m.auction?auctionMs:turnMs);}
+ function deadline(room){const m=room.match,q=settings(room);room.deadlineAt=!m||m.game.phase==='finished'?null:now()+1000*(m.offer?q.tradeSeconds:m.auction?q.auctionSeconds:q.turnSeconds);}
  // Persist expired transitions before rejecting stale client actions. Only an
  // authenticated request advances a dormant room, at most one phase per request.
  async function refresh(code,id,token){
@@ -46,6 +47,14 @@ export function createRoomService(store,{now=Date.now,ttl=86400000,turnMs=120000
  leave(code,id,token,version){return change(code,id,token,version,(room,m)=>{guard(!room.match,409,'Active matches must be resumed, not left');room.members=room.members.filter(x=>x.id!==m.id);if(room.host===m.id)room.host=room.members[0]?.id??null;if(!room.members.length)room.closed=true;});},
  ready(code,id,token,version,ready){return change(code,id,token,version,(room,m)=>{guard(!room.match&&typeof ready==='boolean',409,'Readiness unavailable');m.ready=ready;});},
  start(code,id,token,version){return change(code,id,token,version,(room,m)=>{guard(m.id===room.host,403,'Host only');guard(!room.match&&room.members.length>=2&&room.members.every(m=>m.ready),409,'All players must be ready');room.match=createMatch(room.members);room.round=1;room.rematchVotes=[];});},
+ configure(code,id,token,version,config){return change(code,id,token,version,(room,m)=>{
+  guard(m.id===room.host,403,'Host only');guard(!room.match,409,'Settings are locked after starting');
+  guard(config&&typeof config==='object'&&!Array.isArray(config)&&Object.keys(config).length===3,400,'Invalid settings');
+  const {turnSeconds,auctionSeconds,tradeSeconds}=config;
+  guard([turnSeconds,auctionSeconds,tradeSeconds].every(Number.isSafeInteger)&&turnSeconds>=30&&turnSeconds<=300&&auctionSeconds>=15&&auctionSeconds<=180&&tradeSeconds>=15&&tradeSeconds<=180,400,'Deadline outside allowed range');
+  const next={turnSeconds,auctionSeconds,tradeSeconds};
+  if(JSON.stringify(settings(room))!==JSON.stringify(next)){room.settings=next;for(const p of room.members)p.ready=false;}
+ });},
  character(code,id,token,version,style){return change(code,id,token,version,(room,m)=>{guard(!room.match,409,'Character selection is available before starting');guard(Number.isInteger(style)&&style>=0&&style<8,400,'Invalid character style');m.characterStyle=style;});},
  rematch(code,id,token,version,vote){return change(code,id,token,version,(room,m)=>{guard(room.match?.game.phase==='finished',409,'Match has not finished');guard(typeof vote==='boolean',400,'Invalid rematch vote');const votes=new Set(room.rematchVotes??[]);if(vote)votes.add(m.id);else votes.delete(m.id);room.rematchVotes=[...votes];if(room.members.every(p=>votes.has(p.id))){const prior=room.match.version;room.match=createMatch(room.members);room.match.version=prior+1;room.round=(room.round??1)+1;room.rematchVotes=[];}});},
  action(code,id,token,version,action){return change(code,id,token,version,(room,m)=>{guard(room.match,409,'Game not started');try{room.match=applyAction(room.match,m.id,room.match.version,action);}catch(e){throw error(409,e.message);}});}

@@ -29,6 +29,7 @@ export function createMultiplayerServer({directory,origin,roomOptions}){
    if(req.method==='GET'&&code&&!action)return send(200,await rooms.read(code,id,token));
    if(req.method==='POST'&&action==='ready')return send(200,await rooms.ready(code,id,token,body.version,body.ready));
    if(req.method==='POST'&&action==='leave')return send(200,await rooms.leave(code,id,token,body.version));
+   if(req.method==='POST'&&action==='settings')return send(200,await rooms.configure(code,id,token,body.version,body.settings));
    if(req.method==='POST'&&action==='character')return send(200,await rooms.character(code,id,token,body.version,body.style));
    if(req.method==='POST'&&action==='rematch')return send(200,await rooms.rematch(code,id,token,body.version,body.vote));
    if(req.method==='POST'&&action==='start')return send(200,await rooms.start(code,id,token,body.version));
