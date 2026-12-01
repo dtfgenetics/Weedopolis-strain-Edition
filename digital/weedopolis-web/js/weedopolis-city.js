@@ -90,7 +90,7 @@ function updateHud(state,index){
  }
 
  for(const p of state?.players||[]){
- const item=document.createElement('span');item.className='city-balance'+(p.id===current?.id?' current':'');item.title=characterNames[p.id%8];item.textContent=p.name+' · '+money(p.money)+(p.bankrupt?' · Out':'');balances.append(item);
+ const item=document.createElement('span');item.className='city-balance'+(p.id===current?.id?' current':'');item.title=characterNames[Number.isInteger(p.characterStyle)&&p.characterStyle>=0&&p.characterStyle<8?p.characterStyle:p.id%8];item.textContent=p.name+' · '+money(p.money)+(p.bankrupt?' · Out':'');balances.append(item);
  }
  // Reuse the actual game controls (not cloned controls) so auction and trade
  // event handlers, validation, consent, and accessibility remain intact.
@@ -168,6 +168,8 @@ function sync(state){
  }
  previousMovement=movement;
  for(const p of state?.players||[]){
+   const desired=Number.isInteger(p.characterStyle)&&p.characterStyle>=0&&p.characterStyle<8?p.characterStyle:p.id%8;
+   if(actors.has(p.id)&&actors.get(p.id).style!==desired){const old=actors.get(p.id);scene.remove(old.root);const geometries=new Set(),materials=new Set();old.root.traverse(o=>{if(o.geometry)geometries.add(o.geometry);if(o.material)materials.add(o.material);});for(const g of geometries)g.dispose();for(const m of materials)m.dispose();actors.delete(p.id);}
    if(!actors.has(p.id))actors.set(p.id,actor(p));
    const a=actors.get(p.id);a.root.visible=!p.bankrupt;
    if(walk?.id!==p.id)positionActor(a,p);

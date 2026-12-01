@@ -31,7 +31,8 @@ try{
     await page.locator('#playerNameGrid select').nth(0).selectOption('solo');
     await page.locator('#playerNameGrid select').nth(1).selectOption('2');
     await page.locator('#playerNameGrid select').nth(2).selectOption('standard');
-    await page.locator('#startGameBtn').click();
+    await page.locator('.character-selection summary').click();await page.locator('#characterChoices select').first().selectOption('6');
+    await page.locator('#startGameBtn').click();assert.equal(await page.evaluate(()=>window.WeedopolisGame.state.players[0].characterStyle),6);
     assert.equal(await page.evaluate(()=>window.WeedopolisGame.state.players.length),3);
     assert.equal(await page.locator('#board .tile').count(),40);
     // Explicit DOM metric checks include zero and a complete property group.

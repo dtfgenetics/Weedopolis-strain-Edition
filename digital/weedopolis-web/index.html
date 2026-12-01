@@ -63,12 +63,14 @@
       </div>
       <button id="soundToggleBtn" type="button" class="utility-button" aria-pressed="false">Sound off</button>
       <button id="audioSettingsBtn" type="button" class="utility-button" aria-label="Audio settings">Audio</button>
+      <button id="matchResultsBtn" type="button" class="utility-button" hidden>Match results</button>
       <button id="loadGameBtn" type="button" class="utility-button">Load</button>
       <button id="newGameTopBtn" type="button" class="utility-button">New Game</button>
     </div>
   </header>
 
   <dialog id="audioSettings" aria-labelledby="audioSettingsTitle"><h2 id="audioSettingsTitle">Audio settings</h2><label for="effectsVolume">Sound effects volume</label><input id="effectsVolume" type="range" min="0" max="100" value="70"><label for="musicVolume">Background music volume</label><input id="musicVolume" type="range" min="0" max="100" value="25"><p>Use the Sound button to enable audio. Music is an original synthesized Strain City score.</p><button id="audioSettingsClose" type="button">Done</button></dialog>
+  <dialog id="matchResults" aria-labelledby="matchResultsTitle"><h2 id="matchResultsTitle">Match results</h2><div id="matchResultsContent"></div><p id="matchOnlineNotice" hidden>Online matches remain saved. Disconnect and create a new room to play again.</p><button id="matchRematch" type="button">Play rematch</button><button id="matchResultsClose" type="button">Close</button></dialog>
   <main class="game-shell" data-ui-standard="premium-responsive-shell-v1" data-art-standard="weedopolis-v1-master">
     <section id="setupPanel" class="panel setup-panel parchment-panel">
       <p class="section-kicker">New Session</p>
@@ -86,6 +88,7 @@
         <p>Your local game saves automatically. Use Load to resume.</p>
       </details>
       <div class="player-name-grid" id="playerNameGrid"></div>
+      <details class="character-selection"><summary>Choose playable characters (local games)</summary><div id="characterChoices"></div></details>
       <button id="startGameBtn" type="button" class="primary">Start Session</button>
     </section>
 
@@ -98,7 +101,7 @@
       <h2 id="weedopolis-board-title" class="visually-hidden">Weedopolis game board</h2>
 
       <button id="cityToggle" type="button" aria-pressed="false">3D City</button>
-      <section id="cityViewport" hidden aria-label="3D Strain City"><div id="cityLabels"></div><div class="city-hud"><strong id="cityLocation">Strain City</strong><button id="cityOverview" type="button">Full board</button><button id="cityFollow" type="button">Follow player</button><button id="cityLighting" type="button">Lighting: day</button><button id="cityQuality" type="button">Graphics: auto</button><button id="cityWeather" type="button">Weather: clear</button><button id="cityExit" type="button">Exit 3D</button></div><div id="cityBalances" class="city-balances" aria-label="Player balances"></div><div id="cityTransaction" class="city-transaction" role="status" aria-live="polite"></div><section class="city-action-panel" aria-label="Current gameplay actions"><select id="cityLocationPicker" aria-label="Explore city location"><option value="">Explore all 40 locations</option></select><div id="cityPropertyInfo"></div><div id="cityTurnActions"></div><button id="cityDetails" type="button">Property details</button><button id="cityTradeToggle" type="button" aria-expanded="false" aria-controls="cityTradeDesk">Trade</button><div id="cityTradeDesk" hidden></div></section></section>
+      <section id="cityViewport" hidden aria-label="3D Strain City"><div id="cityLabels"></div><div class="city-hud"><strong id="cityLocation">Strain City</strong><button id="cityOverview" type="button">Full board</button><button id="cityFollow" type="button">Follow player</button><button id="cityLighting" type="button">Lighting: day</button><button id="cityQuality" type="button">Graphics: auto</button><button id="cityWeather" type="button">Weather: clear</button><button id="cityResults" type="button" hidden>Results</button><button id="cityExit" type="button">Exit 3D</button></div><div id="cityBalances" class="city-balances" aria-label="Player balances"></div><div id="cityTransaction" class="city-transaction" role="status" aria-live="polite"></div><section class="city-action-panel" aria-label="Current gameplay actions"><select id="cityLocationPicker" aria-label="Explore city location"><option value="">Explore all 40 locations</option></select><div id="cityPropertyInfo"></div><div id="cityTurnActions"></div><button id="cityDetails" type="button">Property details</button><button id="cityTradeToggle" type="button" aria-expanded="false" aria-controls="cityTradeDesk">Trade</button><div id="cityTradeDesk" hidden></div></section></section>
       <div class="board-frame" data-art-status="v1-master-loaded">
         <div class="board-art-slot" role="img" aria-label="Weedopolis game board artwork"></div>
         <div id="board" class="board" aria-label="Interactive Weedopolis board"></div>
@@ -170,5 +173,6 @@
   <script src="js/weedopolis-trade-ui.js"></script>
   <script type="module" src="js/weedopolis-city.js"></script>
   <script type="module" src="js/weedopolis-online-ui.js"></script>
+  <script type="module" src="js/weedopolis-results-ui.js"></script>
 </body>
 </html>
