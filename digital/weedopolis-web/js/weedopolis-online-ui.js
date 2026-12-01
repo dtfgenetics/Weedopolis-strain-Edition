@@ -12,6 +12,7 @@ function accept(room,id){
  if(!room){restoreLocal();entry.hidden=false;controls.hidden=true;roster.replaceChildren();return;}
  entry.hidden=true;controls.hidden=false;const me=room.members.find(m=>m.id===id);roster.replaceChildren(...room.members.map(m=>{const li=document.createElement('li');li.textContent=m.name+(m.id===room.host?' (Host)':'')+(m.id===id?' (You)':'')+(m.ready?' · Ready':' · Waiting');return li;}));
  document.getElementById('onlineInvite').textContent=room.code;
+ renderHistory(room,id);
  characterSelect.hidden=Boolean(room.match);characterSelect.value=String(me?.characterStyle??Math.max(0,room.members.findIndex(m=>m.id===id)));document.getElementById('onlineCharacterLabel').hidden=Boolean(room.match);
  const voteButton=document.getElementById('onlineRematchVote');voteButton.hidden=room.match?.game.phase!=='finished';voteButton.textContent=(room.rematchVotes??[]).includes(id)?'Withdraw rematch vote':'Vote for rematch';document.getElementById('onlineRematchStatus').textContent=room.match?.game.phase==='finished'?(room.rematchVotes??[]).length+' / '+room.members.length+' players ready for rematch':'';
  document.getElementById('onlineLeave').textContent=room.match?'Disconnect (resume later)':'Leave lobby';
@@ -57,3 +58,13 @@ document.getElementById('onlineCopy').onclick=()=>perform(async()=>{const url=ne
 characterSelect.onchange=()=>perform(()=>client.mutate('character',{style:Number(characterSelect.value)}));
 Game.onlineRematch=()=>perform(()=>client.mutate('rematch',{vote:!(client.room.rematchVotes??[]).includes(client.id)}));
 document.getElementById('onlineRematchVote').onclick=Game.onlineRematch;
+
+function renderHistory(room,id){
+ const target=document.getElementById('onlineHistory');if(!target)return;
+ const stats=room.statistics?.[id],history=room.history??[];
+ target.replaceChildren();
+ const add=(tag,value)=>{const e=document.createElement(tag);e.textContent=value;target.append(e);};
+ add('p',stats?stats.played+' completed matches · '+stats.wins+' wins · '+stats.bankruptcies+' bankruptcies':'No completed matches in this room.');
+ if(stats){add('p','Best cash: '+stats.bestCash+' BB · Best portfolio: '+stats.bestProperties+' properties');add('p','Achievements: '+(stats.achievements.join(' · ')||'None yet'));}
+ for(const record of [...history].reverse()){const winner=record.players.find(p=>p.id===record.winner);add('p','Round '+record.round+' · '+(winner?winner.name+' won':'No winner')+' · '+record.rolls+' rolls');}
+}

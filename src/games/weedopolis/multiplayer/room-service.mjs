@@ -1,3 +1,4 @@
+import {recordFinishedMatch,publicHistory} from './match-history.mjs';
 import {randomBytes,randomUUID,createHash,timingSafeEqual} from 'node:crypto';
 import {createMatch,applyAction,publicSnapshot,expirePending} from './authoritative-engine.mjs';
 const digest=s=>createHash('sha256').update(s).digest('hex');
@@ -10,7 +11,7 @@ export function createRoomService(store,{now=Date.now,ttl=86400000,turnMs=120000
  function member(name){const token=randomBytes(32).toString('hex');return {record:{id:randomUUID(),name:nameOf(name),tokenHash:digest(token),ready:false},token};}
  function authenticate(room,id,token){const m=room.members.find(m=>m.id===id);guard(m&&typeof token==='string'&&token.length===64&&timingSafeEqual(Buffer.from(m.tokenHash,'hex'),Buffer.from(digest(token),'hex')),403,'Invalid room credentials');return m;}
  function live(room){guard(room,404,'Room not found');guard(!room.closed&&room.expiresAt>now(),410,'Room expired');return room;}
- function snapshot(room){return {code:room.code,host:room.host,maxPlayers:room.maxPlayers,version:room.version,members:room.members.map(({id,name,ready,characterStyle})=>({id,name,ready,characterStyle:characterStyle??null})),rematchVotes:room.rematchVotes??[],round:room.round??1,deadlineAt:room.deadlineAt??null,match:room.match?publicSnapshot(room.match):null};}
+ function snapshot(room){return {code:room.code,host:room.host,maxPlayers:room.maxPlayers,version:room.version,members:room.members.map(({id,name,ready,characterStyle})=>({id,name,ready,characterStyle:characterStyle??null})),...publicHistory(room),rematchVotes:room.rematchVotes??[],round:room.round??1,deadlineAt:room.deadlineAt??null,match:room.match?publicSnapshot(room.match):null};}
  function phaseKey(match){return match?JSON.stringify([match.game.turn,match.game.phase,match.offer?.id??null,Boolean(match.auction)]):null;}
  function deadline(room){const m=room.match;room.deadlineAt=!m||m.game.phase==='finished'?null:now()+(m.offer?offerMs:m.auction?auctionMs:turnMs);}
  // Persist expired transitions before rejecting stale client actions. Only an
@@ -18,12 +19,12 @@ export function createRoomService(store,{now=Date.now,ttl=86400000,turnMs=120000
  async function refresh(code,id,token){
   return store.transact(normalize(code),existing=>{
    const room=live(existing);authenticate(room,id,token);
-   if(!room.match||room.match.game.phase==='finished')return {room,value:snapshot(room),unchanged:true};
+   if(!room.match||room.match.game.phase==='finished'){const recorded=recordFinishedMatch(room,now());if(recorded)room.version++;return {room,value:snapshot(room),unchanged:!recorded};}
    if(room.deadlineAt==null){deadline(room);room.version++;return {room,value:snapshot(room)};}
    if(room.deadlineAt>now())return {room,value:snapshot(room),unchanged:true};
    const next=expirePending(room.match);
    if(next===room.match)return {room,value:snapshot(room),unchanged:true};
-   room.match=next;room.version++;room.expiresAt=now()+ttl;deadline(room);return {room,value:snapshot(room)};
+   room.match=next;recordFinishedMatch(room,now());room.version++;room.expiresAt=now()+ttl;deadline(room);return {room,value:snapshot(room)};
   });
  }
  async function change(code,id,token,version,mutate){
@@ -32,7 +33,7 @@ export function createRoomService(store,{now=Date.now,ttl=86400000,turnMs=120000
    const room=live(existing),m=authenticate(room,id,token);
    guard(Number.isSafeInteger(version)&&version===room.version,409,'Stale room version');
    guard(room.deadlineAt==null||room.deadlineAt>now(),409,'Action deadline elapsed; refresh room');
-   const previous=phaseKey(room.match);mutate(room,m);
+   const previous=phaseKey(room.match);mutate(room,m);recordFinishedMatch(room,now());
    room.version++;room.expiresAt=now()+ttl;
    if(previous!==phaseKey(room.match))deadline(room);
    return {room,value:snapshot(room)};
