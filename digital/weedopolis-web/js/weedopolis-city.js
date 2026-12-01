@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
 import { boardPoint, routePoints, sampleRoute } from './city-layout.js';
+import { cameraBlend, frameDelta } from './city-camera-timing.js';
 import { buildLocation } from './city-buildings.js';
 import { makeDice } from './city-dice.js';
 import { buildCityEnvironment } from './city-environment.js';
@@ -20,6 +21,7 @@ const host=document.getElementById('cityViewport'),toggle=document.getElementByI
 const title=document.getElementById('cityLocation'),overview=document.getElementById('cityOverview');
 const follow=document.getElementById('cityFollow'),labels=document.getElementById('cityLabels');
 let scene,renderer,camera,controls,observer,dice,environment,effects,lighting,festival,frame=0,active=false,following=true,previousRoll=0;
+let lastFrameAt=null;
 let atmosphere,qualityMode='auto',weatherMode='clear',quality=resolveQuality('auto',window.innerWidth,window.devicePixelRatio),lastLabelAt=-Infinity;
 let lastState=null,previousMovement=null,walk=null,arrival=null,selectedIndex=null,cinematicUntil=0;
 const busy=()=>active&&!reduced()&&!document.hidden&&performance.now()<cinematicUntil;
@@ -200,7 +202,8 @@ function applyWeather(){
 }
 function tick(now){
  if(!active)return;frame=requestAnimationFrame(tick);
- if(document.hidden)return;
+ if(document.hidden){lastFrameAt=null;return;}
+ const dt=frameDelta(lastFrameAt,now);lastFrameAt=now;
  refreshLock();dice.update(now);effects.update(now);
  const notice=document.getElementById('cityTransaction');if(Number(notice.dataset.expires||0)<now&&notice.textContent)notice.textContent='';
  environment?.update(now,reduced());festival?.update(now,reduced());atmosphere?.update(now,reduced());
@@ -209,7 +212,7 @@ function tick(now){
    dice.hide();
    const a=actors.get(walk.id),t=Math.min(1,(now-walk.start)/walk.duration),p=sampleRoute(walk.points,t);
    a.root.position.set(p.x,.23,p.z);a.root.rotation.y=p.yaw;poseCharacter(a,'walk',now-walk.start,reduced());
-   if(following){const target=new THREE.Vector3(p.x,1,p.z);const delta=target.clone().sub(controls.target).multiplyScalar(.12);controls.target.add(delta);camera.position.add(delta);}
+   if(following){const target=new THREE.Vector3(p.x,1,p.z);const delta=target.clone().sub(controls.target).multiplyScalar(cameraBlend(dt,reduced()));controls.target.add(delta);camera.position.add(delta);}
    if(t===1){const destination=walk.destination;poseCharacter(a,'idle',0,true);walk=null;sync(lastState);if(following)focusPlot(destination);else finishCinematic();}
  }
  for(const [id,a] of actors){if(!a.root.visible||walk?.id===id)continue;poseCharacter(a,lastState?.phase==='finished'?'victory':'idle',now+id*170,reduced());}
@@ -219,7 +222,7 @@ function tick(now){
    if(t===1){arrival=null;if(!walk)finishCinematic();}
  }
  for(const plot of plots){const highlight=plot.space.index===selectedIndex;plot.base.material.emissive.setHex(highlight?0x68521a:0);plot.base.material.emissiveIntensity=highlight?(reduced()?.5:.45+.2*Math.sin(now*.006)):0;plot.label.classList.toggle('city-label-selected',highlight);}
- controls.update();camera.updateMatrixWorld();
+ controls.update(dt);camera.updateMatrixWorld();
  if(now-lastLabelAt>=quality.labelInterval){lastLabelAt=now;
  const w=host.clientWidth,h=host.clientHeight,point=new THREE.Vector3();
  const current=lastState?.players[lastState.turn]?.position;
@@ -253,11 +256,11 @@ function open(){
    renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();close();toggle.textContent='3D unavailable';toggle.disabled=true;});
    observer=new ResizeObserver(()=>{const next=resolveQuality(qualityMode,host.clientWidth||window.innerWidth,window.devicePixelRatio);if(next.mode!==quality.mode||next.pixelRatio!==quality.pixelRatio)applyGraphics();else resize();});observer.observe(host);
  }
- host.hidden=false;applyGraphics();applyWeather();host.dataset.lighting=lighting.mode;document.body.classList.add('city-open');active=true;toggle.textContent='Exit 3D';toggle.setAttribute('aria-pressed','true');resetCamera();previousMovement=lastState?.lastMovement;previousRoll=Game.state?.rollSequence||0;sync(Game.state);resize();frame=requestAnimationFrame(tick);
+ host.hidden=false;applyGraphics();applyWeather();host.dataset.lighting=lighting.mode;document.body.classList.add('city-open');active=true;lastFrameAt=null;toggle.textContent='Exit 3D';toggle.setAttribute('aria-pressed','true');resetCamera();previousMovement=lastState?.lastMovement;previousRoll=Game.state?.rollSequence||0;sync(Game.state);resize();frame=requestAnimationFrame(tick);
 }
-function close(){active=false;finishCinematic();cancelAnimationFrame(frame);walk=null;arrival=null;for(const a of actors.values())poseCharacter(a,'idle',0,true);dice?.hide();effects?.clear();document.getElementById('cityTransaction').textContent='';host.hidden=true;document.body.classList.remove('city-open');toggle.textContent='3D City';toggle.setAttribute('aria-pressed','false');}
+function close(){active=false;lastFrameAt=null;finishCinematic();cancelAnimationFrame(frame);walk=null;arrival=null;for(const a of actors.values())poseCharacter(a,'idle',0,true);dice?.hide();effects?.clear();document.getElementById('cityTransaction').textContent='';host.hidden=true;document.body.classList.remove('city-open');toggle.textContent='3D City';toggle.setAttribute('aria-pressed','false');}
 toggle.addEventListener('click',()=>{if(active){close();return;}try{open();}catch(error){close();title.textContent='3D is unavailable on this device';toggle.textContent='3D unavailable';toggle.disabled=true;console.warn('3D renderer unavailable',error);}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){finishCinematic();walk=null;arrival=null;dice?.hide();}else if(active)sync(Game.state);});
+document.addEventListener('visibilitychange',()=>{lastFrameAt=null;if(document.hidden){finishCinematic();walk=null;arrival=null;dice?.hide();}else if(active)sync(Game.state);});
 document.getElementById('cityLighting').addEventListener('click',()=>{if(!lighting)return;const next=cityLightingModes[(cityLightingModes.indexOf(lighting.mode)+1)%cityLightingModes.length];lighting.apply(next);host.dataset.lighting=next;document.getElementById('cityLighting').textContent='Lighting: '+next;});
 document.getElementById('cityQuality').addEventListener('click',()=>{qualityMode=qualityModes[(qualityModes.indexOf(qualityMode)+1)%qualityModes.length];applyGraphics();});
 document.getElementById('cityWeather').addEventListener('click',()=>{weatherMode=weatherModes[(weatherModes.indexOf(weatherMode)+1)%weatherModes.length];applyWeather();});
