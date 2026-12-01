@@ -10,9 +10,11 @@ export function createCityLighting(THREE,scene,renderer){
  const hemi=new THREE.HemisphereLight(0xfff5db,0x45604a,2.1);scene.add(hemi);
  const sun=new THREE.DirectionalLight(0xffecd0,2.4);sun.position.set(15,30,12);scene.add(sun);
  const fill=new THREE.DirectionalLight(0xa7c6ff,.45);fill.position.set(-18,10,-15);scene.add(fill);
- const neonMaterials=new Set();let mode='day';
+ const neonMaterials=new Set();let mode='day',weather='clear';
+ function applyFog(){fog.near=weather==='mist'?15:weather==='rain'?28:68;fog.far=weather==='mist'?55:weather==='rain'?90:145;}
  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;
- function apply(next){if(!cityLightingModes.includes(next))return false;mode=next;const p=presets[mode];sky.setHex(p.sky);fog.color.setHex(p.fog);sun.color.setHex(p.sun);sun.intensity=p.sunPower;hemi.color.setHex(p.hemi);hemi.groundColor.setHex(p.ground);hemi.intensity=p.hemiPower;fill.intensity=mode==='night'?.85:.45;for(const m of neonMaterials)m.emissiveIntensity=p.neon;return true;}
+ function apply(next){if(!cityLightingModes.includes(next))return false;mode=next;const p=presets[mode];sky.setHex(p.sky);fog.color.setHex(p.fog);sun.color.setHex(p.sun);sun.intensity=p.sunPower;hemi.color.setHex(p.hemi);hemi.groundColor.setHex(p.ground);hemi.intensity=p.hemiPower;fill.intensity=mode==='night'?.85:.45;for(const m of neonMaterials)m.emissiveIntensity=p.neon;applyFog();return true;}
+ function setWeather(next){if(!['clear','mist','rain'].includes(next))return false;weather=next;applyFog();return true;}
  function register(m){neonMaterials.add(m);m.emissiveIntensity=presets[mode].neon;}
- apply('day');return {apply,register,get mode(){return mode;}};
+ apply('day');return {apply,register,setWeather,get mode(){return mode;}};
 }
