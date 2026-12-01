@@ -1,3 +1,4 @@
+const durable=r=>({...r,members:r.members.map(({connection,...m})=>m)});
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -24,11 +25,11 @@ try{
  const offer=room.match.offer.id;await act(0,{type:'respondTrade',offerId:offer,accept:true});
  assert.equal(room.match.game.spaces[3].owner,0);assert.equal(room.match.game.players[0].money,1320);assert.equal(room.match.game.players[1].money,1520);
  await act(1,{type:'end'});await act(0,{type:'upgrade',index:1});assert.equal(room.match.game.spaces[1].upgrades,1);await act(0,{type:'upgrade',index:3});assert.equal(room.match.game.spaces[3].upgrades,1);
- const restarted=createRoomService(createFileRoomStore(dir));assert.deepEqual(await restarted.read(code,guest.id,guest.token),room);
+ const restarted=createRoomService(createFileRoomStore(dir));assert.deepEqual(durable(await restarted.read(code,guest.id,guest.token)),durable(room));
  // Force a terminal insolvency scenario without relying on random dice.
  await fixture(g=>{g.turn=1;g.phase='end';g.players[1].money=-1;g.players[1].bankrupt=true;});
  await act(1,{type:'end'});assert.equal(room.match.game.phase,'finished');assert.equal(room.match.game.players.filter(p=>!p.bankrupt).length,1);assert.equal(room.deadlineAt,null);
  await assert.rejects(service.action(code,host.id,host.token,room.version,{type:'roll'}),e=>e.status===409);
- assert.deepEqual(await restarted.read(code,host.id,host.token),room);
+ assert.deepEqual(durable(await restarted.read(code,host.id,host.token)),durable(room));
  console.log('PASS persisted multiplayer purchase, auction, trade, development, restart, bankruptcy and victory scenarios');
 }finally{await fs.rm(dir,{recursive:true,force:true});}

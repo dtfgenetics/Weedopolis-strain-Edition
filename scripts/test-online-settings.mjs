@@ -1,3 +1,4 @@
+const durable=r=>({...r,members:r.members.map(({connection,...m})=>m)});
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -18,7 +19,7 @@ try{
  for(const p of [a,b])r=await service.ready(code,p.id,p.token,r.version,true);
  r=await service.start(code,a.id,a.token,r.version);assert.equal(r.deadlineAt,46000);
  await assert.rejects(service.configure(code,a.id,a.token,r.version,q),e=>e.status===409);
- const resumed=createRoomService(createFileRoomStore(dir),{now:()=>clock});assert.deepEqual(await resumed.read(code,b.id,b.token),r);
+ const resumed=createRoomService(createFileRoomStore(dir),{now:()=>clock});assert.deepEqual(durable(await resumed.read(code,b.id,b.token)),durable(r));
  await store.transact(code,room=>{room.match.game.phase='action';room.match.game.pending={type:'buy',spaceIndex:1};return {room,value:null};});
  r=await service.action(code,a.id,a.token,r.version,{type:'decline'});assert.equal(r.deadlineAt,21000);
  clock=21000;r=await service.read(code,b.id,b.token);assert.equal(r.match.auction,null);

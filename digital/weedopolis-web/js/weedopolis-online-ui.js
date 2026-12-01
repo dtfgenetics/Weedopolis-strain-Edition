@@ -10,7 +10,7 @@ function redraw(){Game.listeners.forEach(fn=>fn(Game.state));}
 function restoreLocal(){if(active){active=false;Game.state=localState;localState=null;match=null;lastVersion=null;seat=-1;redraw();}document.getElementById('startGameBtn').disabled=false;document.getElementById('loadGameBtn').disabled=false;document.getElementById('newGameTopBtn').disabled=false;}
 function accept(room,id){
  if(!room){restoreLocal();entry.hidden=false;controls.hidden=true;roster.replaceChildren();return;}
- entry.hidden=true;controls.hidden=false;const me=room.members.find(m=>m.id===id);roster.replaceChildren(...room.members.map(m=>{const li=document.createElement('li');li.textContent=m.name+(m.id===room.host?' (Host)':'')+(m.id===id?' (You)':'')+(m.ready?' · Ready':' · Waiting');return li;}));
+ entry.hidden=true;controls.hidden=false;const me=room.members.find(m=>m.id===id);roster.replaceChildren(...room.members.map(m=>{const li=document.createElement('li');li.textContent=m.name+(m.id===room.host?' (Host)':'')+(m.id===id?' (You)':'')+(m.ready?' · Ready':' · Waiting')+' · '+({online:'Connected',away:'Away',disconnected:'Disconnected',unknown:'Connection unknown'}[m.connection]||'Connection unknown');return li;}));
  document.getElementById('onlineInvite').textContent=room.code;
  renderHistory(room,id);
  renderSettings(room,id);

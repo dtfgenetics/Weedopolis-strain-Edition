@@ -1,3 +1,4 @@
+const durable=r=>({...r,members:r.members.map(({connection,...m})=>m)});
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -19,6 +20,6 @@ try{
  await request(route+'/action',{version:room.version,action:{type:'roll'}},guest,409);
  const version=room.version;const outcomes=await Promise.all([1,2].map(async()=>{const r=await fetch(base+route+'/action',{method:'POST',headers:{'Content-Type':'application/json','X-Weedopolis-Player':host.id,'X-Weedopolis-Token':host.token},body:JSON.stringify({version,action:{type:'roll'}})});return r.status;}));assert.deepEqual(outcomes.sort(),[200,409]);
  room=await request(route,undefined,guest);assert.equal(room.match.game.rollSequence,1);assert.equal(room.match.game.decks,undefined);
- await new Promise(r=>server.close(r));base=await boot();const restored=await request(route,undefined,host);assert.deepEqual(restored,room);
+ await new Promise(r=>server.close(r));base=await boot();const restored=await request(route,undefined,host);assert.deepEqual(durable(restored),durable(room));
  console.log('PASS real HTTP multiplayer room, authentication, simultaneous action rejection and restart persistence');
 }finally{if(server?.listening)await new Promise(r=>server.close(r));await fs.rm(directory,{recursive:true,force:true});}

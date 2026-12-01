@@ -8,18 +8,22 @@ const guard=(ok,status,message)=>{if(!ok)throw error(status,message);};
 const normalize=code=>{guard(typeof code==='string'&&/^[A-Z0-9]{12}$/.test(code),400,'Invalid room code');return code;};
 const nameOf=name=>{guard(typeof name==='string'&&name.trim().length>=1&&name.trim().length<=120,400,'Invalid player name');return name.trim();};
 export function createRoomService(store,{now=Date.now,ttl=86400000,turnMs=120000,auctionMs=60000,offerMs=60000}={}){
+ // Presence is ephemeral and deliberately does not change action versions or write to disk.
+ const presence=new Map();
+ function touch(room,id){const t=now();for(const [code,entry] of presence)if(entry.expiresAt<=t)presence.delete(code);let entry=presence.get(room.code);if(!entry){entry={expiresAt:0,seats:new Map()};presence.set(room.code,entry);}entry.expiresAt=t+600000;entry.seats.set(id,t);}
+ function connection(room,id){const last=presence.get(room.code)?.seats.get(id);return last===undefined?'unknown':now()-last<=10000?'online':now()-last<=30000?'away':'disconnected';}
  function member(name){const token=randomBytes(32).toString('hex');return {record:{id:randomUUID(),name:nameOf(name),tokenHash:digest(token),ready:false},token};}
  function authenticate(room,id,token){const m=room.members.find(m=>m.id===id);guard(m&&typeof token==='string'&&token.length===64&&timingSafeEqual(Buffer.from(m.tokenHash,'hex'),Buffer.from(digest(token),'hex')),403,'Invalid room credentials');return m;}
  function live(room){guard(room,404,'Room not found');guard(!room.closed&&room.expiresAt>now(),410,'Room expired');return room;}
  function settings(room){return room.settings??{turnSeconds:turnMs/1000,auctionSeconds:auctionMs/1000,tradeSeconds:offerMs/1000};}
- function snapshot(room){return {code:room.code,host:room.host,maxPlayers:room.maxPlayers,version:room.version,members:room.members.map(({id,name,ready,characterStyle})=>({id,name,ready,characterStyle:characterStyle??null})),settings:settings(room),...publicHistory(room),rematchVotes:room.rematchVotes??[],round:room.round??1,deadlineAt:room.deadlineAt??null,match:room.match?publicSnapshot(room.match):null};}
+ function snapshot(room){return {code:room.code,host:room.host,maxPlayers:room.maxPlayers,version:room.version,members:room.members.map(({id,name,ready,characterStyle})=>({id,name,ready,characterStyle:characterStyle??null,connection:connection(room,id)})),settings:settings(room),...publicHistory(room),rematchVotes:room.rematchVotes??[],round:room.round??1,deadlineAt:room.deadlineAt??null,match:room.match?publicSnapshot(room.match):null};}
  function phaseKey(match){return match?JSON.stringify([match.game.turn,match.game.phase,match.offer?.id??null,Boolean(match.auction)]):null;}
  function deadline(room){const m=room.match,q=settings(room);room.deadlineAt=!m||m.game.phase==='finished'?null:now()+1000*(m.offer?q.tradeSeconds:m.auction?q.auctionSeconds:q.turnSeconds);}
  // Persist expired transitions before rejecting stale client actions. Only an
  // authenticated request advances a dormant room, at most one phase per request.
  async function refresh(code,id,token){
   return store.transact(normalize(code),existing=>{
-   const room=live(existing);authenticate(room,id,token);
+   const room=live(existing);authenticate(room,id,token);touch(room,id);
    if(!room.match||room.match.game.phase==='finished'){const recorded=recordFinishedMatch(room,now());if(recorded)room.version++;return {room,value:snapshot(room),unchanged:!recorded};}
    if(room.deadlineAt==null){deadline(room);room.version++;return {room,value:snapshot(room)};}
    if(room.deadlineAt>now())return {room,value:snapshot(room),unchanged:true};
@@ -41,8 +45,8 @@ export function createRoomService(store,{now=Date.now,ttl=86400000,turnMs=120000
   });
  }
  return {
- async create(name,maxPlayers=6){guard(Number.isInteger(maxPlayers)&&maxPlayers>=2&&maxPlayers<=8,400,'Invalid capacity');const {record,token}=member(name);const code=randomBytes(6).toString('hex').toUpperCase();const room={code,host:record.id,maxPlayers,version:1,expiresAt:now()+ttl,members:[record],match:null};return store.transact(code,existing=>{guard(!existing,409,'Room collision; retry');return {room,value:{room:snapshot(room),id:record.id,token}};});},
- async join(code,name){const {record,token}=member(name);return store.transact(normalize(code),existing=>{const room=live(existing);guard(!room.match&&room.members.length<room.maxPlayers,409,'Room full or started');room.members.push(record);room.version++;room.expiresAt=now()+ttl;return {room,value:{room:snapshot(room),id:record.id,token}};});},
+ async create(name,maxPlayers=6){guard(Number.isInteger(maxPlayers)&&maxPlayers>=2&&maxPlayers<=8,400,'Invalid capacity');const {record,token}=member(name);const code=randomBytes(6).toString('hex').toUpperCase();const room={code,host:record.id,maxPlayers,version:1,expiresAt:now()+ttl,members:[record],match:null};return store.transact(code,existing=>{guard(!existing,409,'Room collision; retry');touch(room,record.id);return {room,value:{room:snapshot(room),id:record.id,token}};});},
+ async join(code,name){const {record,token}=member(name);return store.transact(normalize(code),existing=>{const room=live(existing);guard(!room.match&&room.members.length<room.maxPlayers,409,'Room full or started');room.members.push(record);touch(room,record.id);room.version++;room.expiresAt=now()+ttl;return {room,value:{room:snapshot(room),id:record.id,token}};});},
  async read(code,id,token){return refresh(code,id,token);},
  leave(code,id,token,version){return change(code,id,token,version,(room,m)=>{guard(!room.match,409,'Active matches must be resumed, not left');room.members=room.members.filter(x=>x.id!==m.id);if(room.host===m.id)room.host=room.members[0]?.id??null;if(!room.members.length)room.closed=true;});},
  ready(code,id,token,version,ready){return change(code,id,token,version,(room,m)=>{guard(!room.match&&typeof ready==='boolean',409,'Readiness unavailable');m.ready=ready;});},

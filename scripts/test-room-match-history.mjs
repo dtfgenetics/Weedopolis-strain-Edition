@@ -1,3 +1,4 @@
+const durable=r=>({...r,members:r.members.map(({connection,...m})=>m)});
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -16,7 +17,7 @@ try{
  const again=await service.read(code,b.id,b.token);assert.deepEqual(again,r);
  await assert.rejects(service.read(code,b.id,a.token),e=>e.status===403);
  r=await service.rematch(code,a.id,a.token,r.version,true);r=await service.rematch(code,b.id,b.token,r.version,true);assert.equal(r.round,2);assert.equal(r.history.length,1);
- const restarted=createRoomService(createFileRoomStore(dir));assert.deepEqual(await restarted.read(code,b.id,b.token),r);
+ const restarted=createRoomService(createFileRoomStore(dir));assert.deepEqual(durable(await restarted.read(code,b.id,b.token)),durable(r));
  await store.transact(code,room=>{room.match.game.phase='finished';room.match.game.players[0].bankrupt=true;room.deadlineAt=null;return {room,value:null};});
  r=await restarted.read(code,b.id,b.token);assert.equal(r.history.length,2);assert.equal(r.statistics[a.id].played,2);assert.equal(r.statistics[b.id].wins,1);
  assert.ok(!JSON.stringify(r.history).includes(a.token));assert.equal(r.history[1].winner,b.id);
