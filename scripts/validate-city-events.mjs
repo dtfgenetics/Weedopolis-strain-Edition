@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {captureCityState,deriveCityEvents,describeCityEvent} from '../digital/weedopolis-web/js/city-events.js';
+import {createCityEffects} from '../digital/weedopolis-web/js/city-effects.js';
+const game={createdAt:'match-1',phase:'roll',players:[{id:0,name:'Host',money:1500,position:1},{id:1,name:'Guest',money:1500,position:3}],spaces:[{index:1,name:'Acapulco Gold',owner:null,upgrades:0},{index:3,name:'Maui Wowie',owner:1,upgrades:0}]};
+const initial=captureCityState(game);game.spaces[0].owner=0;game.players[0].money-=60;
+let events=deriveCityEvents(initial,captureCityState(game));assert.deepEqual(events.map(e=>e.kind),['balance','purchase']);assert.equal(initial.spaces[0].owner,null);
+const before=captureCityState(game);game.spaces[0].upgrades=5;game.spaces[1].owner=0;game.spaces[1].mortgaged=true;game.players[1].bankrupt=true;game.phase='finished';
+events=deriveCityEvents(before,captureCityState(game));assert.deepEqual(events.map(e=>e.kind),['bankruptcy','construction','transfer','mortgage','victory']);
+assert.equal(describeCityEvent(events[1],'Host',String),'Acapulco Gold: Dispensary opened');
+assert.deepEqual(deriveCityEvents(captureCityState(game),captureCityState(game)),[]);
+assert.deepEqual(deriveCityEvents(before,{...captureCityState(game),identity:'match-2'}),[]);
+const scene=new T.Scene(),fx=createCityEffects(T,scene),point=i=>({x:i,z:0});
+fx.sync(game,point,0,false);game.spaces[0].upgrades=4;fx.sync(game,point,1,false);game.spaces[0].upgrades=5;fx.sync(game,point,2,false);fx.update(300);
+assert.equal(scene.children[0].children.filter(m=>m.visible).length,12);
+fx.update(1500);assert.equal(scene.children[0].children.filter(m=>m.visible).length,0);
+fx.clear();fx.sync(game,point,0,true);game.players[0].money+=100;fx.sync(game,point,1,true);fx.update(300);assert.equal(scene.children[0].children.filter(m=>m.visible).length,0);
+console.log('PASS immutable transaction events, purchase, transfer, construction, mortgage, bankruptcy, victory and bounded reduced-motion effects');

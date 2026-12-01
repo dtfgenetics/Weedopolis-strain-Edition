@@ -20,10 +20,14 @@
     if(kind==='roll'){tone(260,0,.09);tone(380,.075,.12);}
     if(kind==='purchase'){tone(523,0,.12);tone(659,.1,.15);}
     if(kind==='offer'){tone(440,0,.13);tone(587,.12,.17);}
+    if(kind==='construction'){tone(330,0,.12);tone(440,.09,.12);tone(660,.18,.18);}
+    if(kind==='rent'){tone(392,0,.10);tone(494,.09,.13);}
+    if(kind==='mortgage'){tone(330,0,.14);tone(220,.12,.18);}
+    if(kind==='bankruptcy'){tone(294,0,.18);tone(196,.16,.24);}
     if(kind==='finish'){tone(392,0,.2);tone(523,.17,.2);tone(659,.34,.28);}
   }
   function snapshot(state){
-    return state?{id:state.createdAt,roll:state.rollSequence,phase:state.phase,offer:Boolean(state.humanTrade),owners:state.spaces.map(s=>s.owner)}:null;
+    return state?{id:state.createdAt,roll:state.rollSequence,phase:state.phase,offer:Boolean(state.humanTrade),owners:state.spaces.map(s=>s.owner),upgrades:state.spaces.map(s=>s.upgrades||0),mortgages:state.spaces.map(s=>!!s.mortgaged),balances:state.players.map(p=>p.money),bankrupt:state.players.map(p=>!!p.bankrupt)}:null;
   }
   function onChange(state){
     const next=snapshot(state), prior=previous;previous=next;
@@ -31,7 +35,11 @@
     if(next.phase==='finished'&&prior.phase!=='finished')cue('finish');
     else if(next.offer&&!prior.offer)cue('offer');
     else if(next.roll!==prior.roll&&state.lastDiceTotal)cue('roll');
+    else if(next.bankrupt.some((b,i)=>b&&!prior.bankrupt[i]))cue('bankruptcy');
+    else if(next.upgrades.some((n,i)=>n>prior.upgrades[i]))cue('construction');
+    else if(next.mortgages.some((m,i)=>m!==prior.mortgages[i]))cue('mortgage');
     else if(next.owners.some((owner,i)=>owner!==null&&owner!==prior.owners[i]))cue('purchase');
+    else if(next.balances.some((n,i)=>n>prior.balances[i])&&next.balances.some((n,i)=>n<prior.balances[i]))cue('rent');
   }
   window.addEventListener('DOMContentLoaded',()=>{
     const button=document.getElementById('soundToggleBtn');

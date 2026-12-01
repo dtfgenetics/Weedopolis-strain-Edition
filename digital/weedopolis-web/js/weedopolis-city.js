@@ -8,6 +8,7 @@ import { createDevelopment } from './city-development.js';
 import { decorateLandmark, landmarks } from './city-landmarks.js';
 import { createCharacter, characterNames ,poseCharacter} from './city-characters.js';
 import { createCityEffects } from './city-effects.js';
+import { describeCityEvent } from './city-events.js';
 import { createCityLighting, cityLightingModes } from './city-lighting.js';
 import { chooseLabels } from './city-label-layout.js';
 import { buildFestival } from './city-festival.js';
@@ -155,7 +156,7 @@ function sync(state){
  lastState=state;if(!active)return;
  const events=effects.sync(state,boardPoint,performance.now(),reduced());
  const notice=document.getElementById('cityTransaction');
- if(events.length){notice.textContent=events.map(e=>{const p=state.players.find(p=>p.id===e.player);return e.win?p.name+' wins Weedopolis!':p.name+' '+(e.delta>0?'+':'−')+money(Math.abs(e.delta));}).join(' · ');notice.dataset.expires=String(performance.now()+3500);}
+ if(events.length){const ordered=[...events].sort((a,b)=>Number(b.win)-Number(a.win));notice.textContent=ordered.slice(0,5).map(e=>describeCityEvent(e,state.players.find(p=>p.id===e.player)?.name||'Player',money)).join(' · ');notice.dataset.expires=String(performance.now()+4500);}
 
  const movement=state?.lastMovement;
  const roll=state?.rollSequence||0;
