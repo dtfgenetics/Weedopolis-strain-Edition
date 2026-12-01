@@ -74,6 +74,7 @@ jobs:
         run: |
           npm run check:online
           node scripts/test-multiplayer-capacity.mjs
+          node scripts/test-room-retention.mjs
 
       - name: Validate WordPress multiplayer contracts
         run: npm run check:wordpress
