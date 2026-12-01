@@ -37,3 +37,5 @@
 
 /* Keep the expanded HUD compact; scrolling preserves access to each control. */
 .city-hud{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.city-hud strong{flex:0 0 auto;max-width:190px;white-space:normal}.city-hud button{flex:0 0 auto;white-space:nowrap}@media(max-width:600px){.city-hud strong{max-width:110px;font-size:11px}.city-balances{top:74px}.city-transaction{top:118px}}
+
+#audioSettings{width:min(90vw,360px);border:1px solid #c7a85c;border-radius:12px;padding:20px;background:#f8efd8;color:#183528}#audioSettings::backdrop{background:#102d20bb}#audioSettings label{display:block;margin-top:12px}#audioSettings input{width:100%;min-height:44px}#audioSettings button{min-height:44px}
