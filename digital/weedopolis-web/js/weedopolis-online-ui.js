@@ -13,6 +13,7 @@ function accept(room,id){
  entry.hidden=true;controls.hidden=false;const me=room.members.find(m=>m.id===id);roster.replaceChildren(...room.members.map(m=>{const li=document.createElement('li');li.textContent=m.name+(m.id===room.host?' (Host)':'')+(m.id===id?' (You)':'')+(m.ready?' · Ready':' · Waiting');return li;}));
  document.getElementById('onlineInvite').textContent=room.code;
  renderHistory(room,id);
+ renderSettings(room,id);
  characterSelect.hidden=Boolean(room.match);characterSelect.value=String(me?.characterStyle??Math.max(0,room.members.findIndex(m=>m.id===id)));document.getElementById('onlineCharacterLabel').hidden=Boolean(room.match);
  const voteButton=document.getElementById('onlineRematchVote');voteButton.hidden=room.match?.game.phase!=='finished';voteButton.textContent=(room.rematchVotes??[]).includes(id)?'Withdraw rematch vote':'Vote for rematch';document.getElementById('onlineRematchStatus').textContent=room.match?.game.phase==='finished'?(room.rematchVotes??[]).length+' / '+room.members.length+' players ready for rematch':'';
  document.getElementById('onlineLeave').textContent=room.match?'Disconnect (resume later)':'Leave lobby';
@@ -68,3 +69,15 @@ function renderHistory(room,id){
  if(stats){add('p','Best cash: '+stats.bestCash+' BB · Best portfolio: '+stats.bestProperties+' properties');add('p','Achievements: '+(stats.achievements.join(' · ')||'None yet'));}
  for(const record of [...history].reverse()){const winner=record.players.find(p=>p.id===record.winner);add('p','Round '+record.round+' · '+(winner?winner.name+' won':'No winner')+' · '+record.rolls+' rolls');}
 }
+
+const settingFields=[['onlineTurnSeconds','turnSeconds'],['onlineAuctionSeconds','auctionSeconds'],['onlineTradeSeconds','tradeSeconds']];
+let settingsVersion=null;
+function renderSettings(room,id){
+ const editable=!room.match&&room.host===id;
+ const form=document.getElementById('onlineSettingsForm');form.hidden=!editable;
+ const q=room.settings??{turnSeconds:120,auctionSeconds:60,tradeSeconds:60};
+ document.getElementById('onlineSettingsSummary').textContent='Turn: '+q.turnSeconds+'s · Auction: '+q.auctionSeconds+'s · Trade: '+q.tradeSeconds+'s';
+ const fingerprint=JSON.stringify([room.code,q]);
+ if(settingsVersion!==fingerprint){for(const [field,key] of settingFields)document.getElementById(field).value=String(q[key]);settingsVersion=fingerprint;}
+}
+document.getElementById('onlineSettingsForm').addEventListener('submit',event=>{event.preventDefault();perform(()=>client.mutate('settings',{settings:Object.fromEntries(settingFields.map(([field,key])=>[key,Number(document.getElementById(field).value)]))}));});
