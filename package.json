@@ -17,7 +17,7 @@
     "validate": "npm run validate:data && npm run validate:engine && npm run validate:regressions && npm run validate:ui && npm run validate:controller && npm run validate:decks && npm run validate:production && npm run simulate:matches && npm run validate:city",
     "validate:regressions": "node scripts/validate-gameplay-regressions.mjs",
     "simulate:matches": "node scripts/simulate-matches.mjs",
-    "validate:city": "node scripts/validate-city-layout.mjs",
+    "validate:city": "node scripts/validate-city-layout.mjs && node scripts/test-city-camera-timing.mjs",
     "start:multiplayer": "node scripts/start-multiplayer-server.mjs"
   },
   "dependencies": {
