@@ -173,6 +173,37 @@ body::before {
   margin: .5rem auto;
 }
 
+/* Dark-shell field colors are unreadable on the light setup parchment. */
+.setup-panel .player-name-field span {
+  color: #234631;
+}
+
+.setup-panel input[type="text"],
+.setup-panel select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: .65rem .75rem;
+  border: 1px solid #806b3f;
+  border-radius: .7rem;
+  color: #183023;
+  background: #fffaf0;
+  color-scheme: light;
+  font: inherit;
+  transition: none;
+}
+
+.setup-panel input[type="text"]::placeholder {
+  color: #526158;
+  opacity: 1;
+}
+
+.setup-panel input[type="text"]:focus-visible,
+.setup-panel select:focus-visible {
+  outline: 3px solid #24583c;
+  outline-offset: 2px;
+}
+
 .play-stage {
   grid-area: stage;
   min-width: 0;
