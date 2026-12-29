@@ -19,12 +19,39 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 let browser;
 try{
   browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
-  for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+  for(const viewport of [{width:1440,height:900},{width:768,height:1024},{width:390,height:844}]){
     const page=await browser.newPage({viewport,reducedMotion:'reduce'});
     const failures=[];
     page.on('pageerror',error=>failures.push(error.message));
     page.on('response',response=>{if(response.status()>=400 && /\.(js|css|webp|png)(\?|$)/.test(response.url()))failures.push(response.status()+' '+response.url());});
     await page.goto('http://127.0.0.1:'+server.address().port+'/');
+    // Read computed styles from the shipped CSS cascade, not just the source rules.
+    const setupColors=await page.locator('#setupPanel').evaluate(panel=>{
+      const color=(el,pseudo)=>getComputedStyle(el,pseudo).color;
+      const input=panel.querySelector('#playerNameGrid input');
+      const label=panel.querySelector('#playerNameGrid .player-name-field span');
+      const select=panel.querySelector('#playerNameGrid select');
+      const inputStyle=getComputedStyle(input), selectStyle=getComputedStyle(select);
+      const palette=getComputedStyle(document.documentElement);
+      return {input:color(input),placeholder:color(input,'::placeholder'),label:color(label),select:color(select),inputBackground:inputStyle.backgroundColor,selectBackground:selectStyle.backgroundColor,parchment:palette.getPropertyValue('--weed-parchment').trim(),parchmentLight:palette.getPropertyValue('--weed-parchment-light').trim(),inputHeight:input.getBoundingClientRect().height,selectHeight:select.getBoundingClientRect().height};
+    });
+    const rgb=value=>value.startsWith('#')?value.slice(1).match(/../g).map(v=>parseInt(v,16)):value.match(/[\d.]+/g).slice(0,3).map(Number);
+    const luminance=value=>rgb(value).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+    const contrast=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
+    assert.match(setupColors.inputBackground,/^rgb\(/,'Player fields need an opaque background for reliable contrast');
+    assert.match(setupColors.selectBackground,/^rgb\(/,'Game-mode fields need an opaque background for reliable contrast');
+    assert.ok(contrast(setupColors.input,setupColors.inputBackground)>=4.5,'Player names need readable contrast');
+    assert.ok(contrast(setupColors.placeholder,setupColors.inputBackground)>=4.5,'Player placeholders need readable contrast');
+    assert.ok(contrast(setupColors.select,setupColors.selectBackground)>=4.5,'Game-mode text needs readable contrast');
+    for(const background of [setupColors.parchment,setupColors.parchmentLight]) assert.ok(contrast(setupColors.label,background)>=4.5,'Setup labels need readable contrast against both parchment colors');
+    assert.ok(setupColors.inputHeight>=44 && setupColors.selectHeight>=44,'Setup controls need at least 44px touch targets');
+    await page.locator('#playerNameGrid input').first().focus();
+    await page.keyboard.press('Tab');
+    const focus=await page.locator('#playerNameGrid input').nth(1).evaluate(el=>({active:document.activeElement===el,visible:el.matches(':focus-visible'),style:getComputedStyle(el).outlineStyle,width:parseFloat(getComputedStyle(el).outlineWidth)}));
+    assert.ok(focus.active && focus.visible,'Tab must visibly focus the next player field');
+    assert.notEqual(focus.style,'none','Keyboard focus must remain visible on setup controls');
+    assert.ok(focus.width>=2,'Setup focus outline must be at least 2px');
+    console.log('PASS Weedopolis readable setup controls '+viewport.width+'x'+viewport.height);
     await page.locator('#audioSettingsBtn').click();await page.locator('#audioSettings').waitFor({state:'visible'});await page.locator('#musicVolume').fill('40');await page.locator('#effectsVolume').fill('80');await page.locator('#audioSettingsClose').click();assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('weedopolis.audio.mix.v1'))),{effects:.8,music:.4});
     await page.locator('.session-guide summary').click();
     assert.equal(await page.locator('.session-guide').getAttribute('open'),'');
