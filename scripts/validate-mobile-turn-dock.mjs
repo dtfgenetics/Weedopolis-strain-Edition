@@ -22,7 +22,7 @@ for (const required of [
   "function phaseActionLabel(state)",
   "return 'Buy or Auction'",
   "return 'Resolve Auction'",
-  "return 'End Turn'",
+  "return Game.grantDoublesRoll?.(state.players[state.turn]) ? 'Roll Again' : 'End Turn'",
   "mobilePrimaryButton.textContent = state?.phase === 'finished' ? 'Game Over' : 'Roll Dice'",
   "mobilePrimaryButton.dataset.mobileAction",
   "turnSection.scrollIntoView",

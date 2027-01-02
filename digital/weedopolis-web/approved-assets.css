@@ -309,8 +309,10 @@ body::before {
 }
 
 .board-art-slot {
-  position: absolute;
-  inset: .6rem;
+  position: relative;
+  inset: auto;
+  width: 100%;
+  aspect-ratio: 1 / 1;
   border-radius: .55rem;
   pointer-events: none;
   opacity: .11;
@@ -320,11 +322,15 @@ body::before {
 }
 
 .board-frame .board {
-  position: relative;
+  position: absolute;
   z-index: 1;
-  width: 100%;
-  min-width: 720px;
+  inset: clamp(.35rem, .8vw, .6rem);
+  width: auto;
+  min-width: 0;
   max-width: none;
+  height: auto;
+  aspect-ratio: auto;
+  padding: 0;
   border: 0;
   border-radius: .55rem;
   background: rgba(7,23,15,.72);
@@ -409,6 +415,50 @@ button.primary {
   color: #405044;
 }
 
+/* Parchment panels inherit the dark-shell cream ink, which disappears on cream. */
+.parchment-panel,
+.parchment-panel label,
+.parchment-panel .auction-field,
+.parchment-panel .auction-field span,
+.parchment-panel .trade-field > span,
+.parchment-panel .trade-heading p,
+.parchment-panel .trade-consent,
+.parchment-panel .trade-status {
+  color: #183023;
+}
+
+.parchment-panel input,
+.parchment-panel select,
+.parchment-panel .auction-field input,
+.parchment-panel .trade-field input,
+.parchment-panel .trade-field select {
+  color: #183023;
+  background: #fffaf0;
+  border: 1px solid #806b3f;
+  color-scheme: light;
+}
+
+.parchment-panel input::placeholder {
+  color: #526158;
+  opacity: 1;
+}
+
+.parchment-panel .trade-status.warning {
+  color: #8b321b;
+}
+
+.parchment-panel .trade-kicker,
+.parchment-panel .trade-heading h3 {
+  color: #6a4e16;
+}
+
+.parchment-panel button:disabled,
+.parchment-panel .trade-execute:disabled {
+  color: #f8efd5;
+  background: #5d7464;
+  opacity: 1;
+}
+
 .turn-card .pending-card,
 .property-management-card .pending-card {
   color: #2c3e30;
@@ -472,7 +522,7 @@ button.primary {
   }
 
   .board-frame .board {
-    min-width: 650px;
+    min-width: 0;
   }
 }
 
@@ -499,12 +549,11 @@ button.primary {
   }
 
   .board-frame {
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
+    overflow: hidden;
   }
 
   .board-frame .board {
-    min-width: 700px;
+    min-width: 0;
   }
 
   .mobile-game-dock {
@@ -598,7 +647,7 @@ button.primary {
   }
 
   .board-frame .board {
-    min-width: 620px;
+    min-width: 0;
   }
 
   .asset-status-note {
@@ -632,7 +681,7 @@ button.primary {
   }
 
   .board-frame .board {
-    min-width: 570px;
+    min-width: 0;
   }
 }
 

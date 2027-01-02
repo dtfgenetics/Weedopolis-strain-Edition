@@ -28,7 +28,7 @@ window.addEventListener('DOMContentLoaded', function () {
     if (state.humanTrade) return 'Review Trade Offer';
     if (state.phase === 'action' && state.pending?.type === 'buy') return 'Buy or Auction';
     if (state.phase === 'auction') return 'Resolve Auction';
-    if (state.phase === 'end') return 'End Turn';
+    if (state.phase === 'end') return Game.grantDoublesRoll?.(state.players[state.turn]) ? 'Roll Again' : 'End Turn';
     return 'Turn Actions';
   }
 

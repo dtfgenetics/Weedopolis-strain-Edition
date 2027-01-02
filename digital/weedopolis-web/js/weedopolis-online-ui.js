@@ -47,7 +47,7 @@ Game.trade=function(terms){if(!active)return original.trade.call(this,terms);if(
 // The deployment must explicitly configure the endpoint. Never guess a live service.
 const endpoint=document.querySelector('meta[name="weedopolis-multiplayer-endpoint"]')?.content;
 if(endpoint){try{client=createOnlineClient({base:endpoint,storage:(()=>{try{return window.localStorage;}catch{return null;}})(),onSnapshot:accept,onStatus:message});panel.hidden=false;const invite=new URLSearchParams(location.search).get('game');if(invite)codeInput.value=invite;perform(()=>client.restore(invite||undefined));}catch(e){message(e.message);}}
-else{panel.hidden=false;entry.hidden=true;message('Online play is not configured on this deployment. Local play is available.');}
+else{panel.hidden=true;entry.hidden=true;}
 document.getElementById('onlineCreate').onclick=()=>perform(()=>client.create(nameInput.value,Number(document.getElementById('onlineCapacity').value)));
 document.getElementById('onlineJoin').onclick=()=>perform(()=>client.join(codeInput.value,nameInput.value));
 document.getElementById('onlineReady').onclick=()=>perform(()=>client.mutate('ready',{ready:!client.room.members.find(m=>m.id===client.id).ready}));

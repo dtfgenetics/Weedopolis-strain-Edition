@@ -57,6 +57,9 @@ assert(runtimeAssetStyle.includes('.property-art-slot img'), 'verified deed imag
 assert(runtimeAssetStyle.includes('.selected-property-summary'), 'selected property summary styling must be present');
 assert(masterOverlayStyle.includes("url('assets/board/weedopolis-master-board.webp')"), 'V1 master board must be the visible board artwork');
 assert(masterOverlayStyle.includes('.board-frame .tile'), 'interactive tile overlay styling must be present');
+assert(approvedStyle.includes('aspect-ratio: 1 / 1'), 'master board frame must stay square so the overlay matches the art');
+assert(approvedStyle.includes('.parchment-panel .auction-field input'), 'auction bids must stay readable on parchment');
+assert(approvedStyle.includes('#183023'), 'parchment controls must use dark ink');
 
 for (const required of [
   'boardPosition',

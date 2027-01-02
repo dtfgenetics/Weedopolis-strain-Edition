@@ -216,6 +216,30 @@ assert.equal(state.spaces[1].upgrades, 1);
 state.phase = 'finished';
 assert.equal(game.stepComputer(), false);
 
+state = freshGame();
+state.phase = "end";
+state.doubles = true;
+state.doublesCount = 1;
+game.nextTurn();
+assert.equal(state.turn, 0, "doubles must keep the same player");
+assert.equal(state.phase, "roll", "doubles must grant another roll");
+
+state = freshGame();
+state.phase = "end";
+state.doubles = true;
+state.doublesCount = 1;
+state.jailReleaseNoBonus = true;
+game.nextTurn();
+assert.equal(state.turn, 1, "doubles that leave Trim Jail must not grant another roll");
+
+state = freshGame();
+state.phase = "end";
+state.doubles = true;
+state.doublesCount = 3;
+state.players[0].inJail = true;
+game.nextTurn();
+assert.equal(state.turn, 1, "three doubles must end the turn after Trim Jail");
+
 console.log("Weedopolis gameplay regression validation passed.");
 
 game.newGame(['Human','Computer'], { computerSeats: [1] });
