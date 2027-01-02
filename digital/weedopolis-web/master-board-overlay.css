@@ -6,7 +6,7 @@
 
 .board-art-slot {
   opacity: 1;
-  background: #efe3bf url('assets/board/weedopolis-master-board.webp') center / contain no-repeat;
+  background: #efe3bf url('assets/board/weedopolis-master-board.webp') center / 100% 100% no-repeat;
 }
 
 .board-frame .board {
@@ -90,6 +90,6 @@
 
 @media (max-width: 720px) {
   .board-frame .board {
-    min-width: 640px;
+    min-width: 0;
   }
 }

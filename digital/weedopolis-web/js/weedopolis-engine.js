@@ -109,6 +109,8 @@
         lastMovement: null,
         turnCards: [],
         doubles: false,
+        doublesCount: 0,
+        jailReleaseNoBonus: false,
         pending: null,
         decks,
         discard: { highChance: [], communityStash: [] },
@@ -168,6 +170,16 @@
       if (this.state.humanTrade) return;
       this.state.humanTradeAttempted = false;
       this.state.turnCards = [];
+      const current = this.currentPlayer();
+      if (this.grantDoublesRoll(current)) {
+        this.state.phase = 'roll';
+        this.state.pending = null;
+        this.log(`${current.name} rolled doubles and rolls again.`);
+        this.emit();
+        return;
+      }
+      this.state.doublesCount = 0;
+      this.state.jailReleaseNoBonus = false;
       if (this.activePlayers().length <= 1) {
         this.state.phase = 'finished';
         this.log(`${this.activePlayers()[0]?.name || 'No player'} wins Weedopolis.`);
@@ -182,7 +194,21 @@
       this.state.dice = [0, 0];
       this.state.lastDiceTotal = 0;
       this.state.doubles = false;
+      this.state.doublesCount = 0;
+      this.state.jailReleaseNoBonus = false;
       this.emit();
+    },
+
+    grantDoublesRoll(player) {
+      return Boolean(
+        this.state?.doubles &&
+        !this.state.jailReleaseNoBonus &&
+        Number(this.state.doublesCount || 0) > 0 &&
+        Number(this.state.doublesCount || 0) < 3 &&
+        player &&
+        !player.bankrupt &&
+        !player.inJail
+      );
     },
 
     rollDice() {
@@ -195,10 +221,18 @@
       this.state.dice = [d1, d2];
       this.state.lastDiceTotal = total;
       this.state.doubles = d1 === d2;
+      this.state.jailReleaseNoBonus = false;
+      this.state.doublesCount = d1 === d2 ? Number(this.state.doublesCount || 0) + 1 : 0;
       this.log(`${player.name} rolled ${d1} + ${d2} = ${total}.`);
 
       if (player.inJail) {
         this.handleJailRoll(player, total, d1 === d2);
+        return;
+      }
+
+      if (this.state.doublesCount >= 3) {
+        this.log(`${player.name} rolled three doubles in a row.`);
+        this.sendToJail(player);
         return;
       }
 
@@ -209,6 +243,8 @@
       if (isDouble) {
         player.inJail = false;
         player.jailTurns = 0;
+        this.state.jailReleaseNoBonus = true;
+        this.state.doublesCount = 0;
         this.log(`${player.name} rolled doubles and left Trim Jail.`);
         this.moveBy(player, total);
         return;

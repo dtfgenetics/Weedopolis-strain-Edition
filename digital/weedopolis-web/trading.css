@@ -20,7 +20,7 @@
 
 .trade-heading p {
   margin-top: 0.3rem;
-  color: var(--muted);
+  color: #405044;
   font-size: 0.82rem;
   line-height: 1.4;
 }
@@ -47,7 +47,7 @@
 }
 
 .trade-field > span {
-  color: var(--muted);
+  color: #234631;
   font-size: 0.72rem;
   font-weight: 800;
 }
@@ -59,8 +59,8 @@
   border: 1px solid rgba(229, 208, 142, 0.3);
   border-radius: 0.7rem;
   padding: 0.68rem 0.72rem;
-  color: var(--ink);
-  background: rgba(255, 255, 255, 0.07);
+  color: #183023;
+  background: #fffaf0;
 }
 
 .trade-field select:focus-visible,
@@ -77,7 +77,7 @@
   border: 1px solid rgba(229, 208, 142, 0.22);
   border-radius: 0.75rem;
   background: rgba(255, 255, 255, 0.045);
-  color: var(--ink);
+  color: #183023;
   font-size: 0.78rem;
   font-weight: 750;
   line-height: 1.35;
@@ -94,12 +94,12 @@
 .trade-status {
   min-height: 1.35em;
   margin: 0;
-  color: var(--muted);
+  color: #405044;
   font-size: 0.78rem;
 }
 
 .trade-status.warning {
-  color: #ffd6a0;
+  color: #8b321b;
 }
 
 .trade-execute {

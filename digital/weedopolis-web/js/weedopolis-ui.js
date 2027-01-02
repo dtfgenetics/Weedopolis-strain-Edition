@@ -333,6 +333,7 @@ window.addEventListener('DOMContentLoaded', function () {
     if (player.computer) return 'The computer is playing its turn automatically. Review the board and wait for your turn.';
     if (state.phase === 'roll') return player.inJail ? 'Roll for doubles or use an available release option.' : 'Roll the dice to move. Inspect any ownership space to compare its price and rent.';
     if (state.phase === 'action' && state.pending?.type === 'buy') return 'Buy this space at its listed price or send it to auction. Keep cash available for rent.';
+    if (state.phase === 'end' && Game.grantDoublesRoll?.(player)) return 'You rolled doubles. Review the board, then roll again.';
     if (state.phase === 'end') return 'Review your properties, negotiate trades or develop complete color groups, then end your turn.';
     return 'Review the current landing and available actions.';
   }
@@ -415,7 +416,7 @@ window.addEventListener('DOMContentLoaded', function () {
     } else if (state.phase === 'auction') {
       renderAuction(state, turn);
     } else if (state.phase === 'end') {
-      actions.appendChild(makeButton('End Turn', function () { Game.nextTurn(); }, { className: 'primary' }));
+      actions.appendChild(makeButton(Game.grantDoublesRoll?.(player) ? 'Roll Again' : 'End Turn', function () { Game.nextTurn(); }, { className: 'primary' }));
     } else if (state.phase === 'finished') {
       const winner = Game.activePlayers()[0];
       turn.appendChild(makeElement('p', 'pending-card', (winner ? winner.name : 'No player') + ' wins Weedopolis.'));

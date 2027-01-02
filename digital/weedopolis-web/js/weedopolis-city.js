@@ -137,7 +137,7 @@ function updateHud(state,index){
    else if(!current.computer&&!current.bankrupt){
      if(state.phase==='roll'){action('Roll Dice',()=>Game.rollDice(),false,true);if(current.inJail)action(current.jailFreeCards>0?'Use Trim Jail Card':'Pay 50 BB to Leave',()=>Game.payToLeaveJail());}
      else if(state.phase==='action'&&state.pending?.type==='buy'){const lot=state.spaces[state.pending.spaceIndex];action('Buy '+lot.name,()=>Game.buyCurrent(),current.money<lot.price,true);action('Send to Auction',()=>Game.declineCurrent());}
-     else if(state.phase==='end')action('End Turn',()=>Game.nextTurn(),false,true);
+     else if(state.phase==='end')action(Game.grantDoublesRoll?.(current)?'Roll Again':'End Turn',()=>Game.nextTurn(),false,true);
    }
  }
  const cardList=state?.turnCards?.length?state.turnCards:state?.pending?.card?[state.pending.card]:[];
